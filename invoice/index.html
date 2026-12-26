@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>開發票</title>
+<style>
+:root{color-scheme:light;--ink:#17252b;--soft:#55666d;--line:#cfd8dc;--bg:#e9edec;--card:#fff;--main:#0b5c6b;--pale:#dceef0;--bad:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"PingFang HK","Noto Sans HK","Microsoft JhengHei",Roboto,sans-serif;-webkit-text-size-adjust:100%;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--line);border-radius:9px;background:#fff;padding:7px 13px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+button.quiet{border-color:transparent;background:none;color:var(--main);text-decoration:underline;padding:4px 6px}
+button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}button[aria-pressed=true] small{color:#fff}
+input,select{min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;width:100%}
+:is(button,input,select,[contenteditable]):focus-visible{outline:3px solid #7fbfca;outline-offset:1px}
+small,.soft{color:var(--soft);font-size:13.5px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:20px 0 8px}h2:first-child{margin-top:0}
+.err{color:var(--bad);font-weight:600;margin:8px 0}.err:empty{display:none}
+header{background:var(--main);color:#fff;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+header nav{display:flex;gap:4px;flex-wrap:wrap}header button{background:none;border-color:transparent;color:#fff}header button[aria-current=page]{background:#fff;color:var(--main);font-weight:600}
+.desk{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:22px;max-width:1240px;margin:0 auto;padding:18px 16px 110px;align-items:start}
+.desk.wide{grid-template-columns:minmax(340px,520px) minmax(0,1fr)}
+.panel{background:var(--card);border-radius:12px;padding:16px}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.pick button{line-height:1.25;padding:8px 6px}.pick small{display:block;font-size:12.5px}
+.add{display:grid;gap:7px}.add button{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center;line-height:1.3}.add b{font-weight:600}.add span{white-space:nowrap;color:var(--soft)}
+.list{border:1.5px solid var(--main);border-radius:9px;margin-top:6px;overflow:hidden}.list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0}.list button:hover{background:var(--pale)}.list p{margin:0;padding:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}label.f{font-size:13.5px;color:var(--soft);display:block}label.f input,label.f select{color:var(--ink);font-size:16px;margin-top:3px}
+.bar{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar>div{max-width:1208px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.bar .say{margin-right:auto}.bar b{font-size:19px}
+.rows{border-top:1px solid var(--line)}.row{display:grid;grid-template-columns:28px minmax(0,1fr) 104px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.row input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--main)}.row input.amt{text-align:right;padding:6px 8px;min-height:40px}.row button{border:0;background:none;text-align:left;padding:2px 4px;width:100%;line-height:1.25}.row.on button{background:var(--pale)}.row .done{text-align:right;font-size:13.5px;color:var(--soft)}
+.row.past{grid-template-columns:minmax(0,1fr) auto}
+.void b{text-decoration:line-through}
+/* The paper. Sizes are in em, and one em is a share of the paper's width, so screen and print match. */
+.wrap{overflow-x:auto;border-radius:3px}
+.sheet{container-type:inline-size;width:100%;max-width:800px;margin:0 auto 18px;background:#fff;box-shadow:0 2px 14px #0002}
+.paper{font:400 1.95cqw/1.32 "Times New Roman","Songti TC","PMingLiU","Noto Serif HK",serif;color:#000;padding:4.2em 5em 3em;min-height:141.2cqw;display:flex;flex-direction:column;position:relative}
+.lh{text-align:center;font:700 1em/1.35 Arial,"PingFang HK","Microsoft JhengHei",sans-serif}.lh.plain::first-line{font:700 1.75em/1.3 "Times New Roman","Songti TC",serif}.lh b{display:block;font:700 1.75em/1.3 "Times New Roman","Songti TC","PMingLiU",serif}
+.paper h3{text-align:center;font-size:1.75em;letter-spacing:.18em;margin:.9em 0 .8em}
+.to{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 2em;margin-bottom:1em}.to .n{white-space:pre-line;margin-top:1em}.to .n b{display:block}.to .no{align-self:end;font-weight:700}
+.paper table{width:100%;border-collapse:collapse}.paper th{text-align:left;border:.1em solid #000;padding:.15em .5em}.paper th+th{text-align:right;width:8.5em}
+.paper td{padding:.32em .5em;vertical-align:bottom;position:relative}.paper td.t{white-space:pre-line;vertical-align:top}.paper td.a{text-align:right;white-space:nowrap;width:8.5em}
+.box table{border:.1em solid #000}.box td.a{border-left:.1em solid #000}.box th{border-width:0 0 .1em}
+.hd{font-weight:700;text-decoration:underline}.tot td{font-weight:700;text-align:right!important}.tot td.a span{border-top:.1em solid #000;border-bottom:.28em double #000;padding:0 .1em}
+.notes{font-size:.72em;margin-top:.7em;line-height:1.3}.bank{margin-top:1.6em;font-size:.9em;font-weight:700}
+.sign{margin-top:auto;padding-top:9em;position:relative;display:grid;justify-items:end;font-size:.85em}.sign p{margin:0;border-top:.1em solid #000;padding:.25em 1em 0}
+.sign .due{justify-self:center;border:0;text-align:center;margin-top:1em;font-size:.85em}
+.chop{position:absolute;width:11em;touch-action:none;mix-blend-mode:multiply;left:calc(var(--x)*1em);bottom:calc(var(--y)*1em)}.chop img{width:100%;display:block;pointer-events:none}
+.edit [contenteditable]{border-radius:2px;cursor:text;min-width:1em}.edit [contenteditable]:hover{background:#eaf6f8}.edit [data-ph]:empty::before{content:attr(data-ph);color:#7a8a90}.edit .chop{cursor:grab;outline:.1em dashed #0b5c6b66}
+.tools{position:absolute;right:0;top:0;display:none;gap:3px;font:13px/1 sans-serif;z-index:3}.edit tr:is(:hover,:focus-within) .tools{display:flex}.tools button{min-height:30px;min-width:32px;padding:2px 6px;border-radius:6px}
+.edit .plus td{padding:.7em .5em;text-align:left!important}.edit .plus button{font:600 14px/1 sans-serif;min-height:38px;margin-right:6px;border-style:dashed;border-color:var(--main);color:var(--main)}.edit [data-date]{justify-self:start;cursor:pointer;border-bottom:.1em dotted #0b5c6b}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:13px;background:#eceff0;color:#3f5057;white-space:nowrap}.tag.ok{background:#d9efdc;color:#17572a}.tag.no{background:#fde7c8;color:#7a4300}
+.warn{background:#fff4cc;border-radius:8px;padding:8px 10px;margin:8px 0 0;font-size:14px}
+.past .paid{display:flex;gap:7px;align-items:center;justify-content:flex-end;min-height:44px;cursor:pointer}.sums{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}.sums button{flex:1 1 90px;line-height:1.25;padding:7px 3px}.sums small{display:block}
+.hint{color:#5b6b72;font-family:-apple-system,"PingFang HK",sans-serif;padding:3em 1em!important;text-align:center}
+#print{display:none}
+dialog{border:0;border-radius:14px;padding:22px;width:min(430px,92vw);color:var(--ink)}dialog::backdrop{background:#0b1f2499}dialog .go{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.chops{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.chops img{height:110px;display:block;margin:8px auto}.chops>div{border:1.5px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+.cos{margin-left:auto;display:flex;border:1.5px solid #ffffff80;border-radius:10px;overflow:hidden}.cos button{border-radius:0;border:0}header .cos button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}.co{display:inline-block;border-radius:5px;padding:0 6px;font-size:12.5px;white-space:nowrap;background:#d3e8f7;color:#0c3f66}.co.KT{background:#f4dbe6;color:#7a1942}.cohead{margin:12px 0 6px}
+.demo{background:#fff4cc;padding:7px 20px;font-size:14px}
+@media(max-width:820px){.desk,.desk.wide{grid-template-columns:minmax(0,1fr);gap:14px;padding:12px 12px 130px}.wrap .sheet{min-width:600px}header{padding:8px 12px}.cos{margin:0;width:100%}.cos button{flex:1;padding:7px 4px}.edit .tools{display:flex;top:-6px}.bar .say{width:100%}}
+@media print{@page{size:A4;margin:0}body{background:#fff}body>*{display:none!important}#print{display:block!important}#print .sheet{width:210mm;max-width:none;margin:0;box-shadow:none;break-after:page}#print .sheet:last-child{break-after:auto}#print .paper{min-height:296mm}}
+</style></head><body>
+<div id="top"></div><main id="app"></main><div id="print"></div><dialog id="dlg"></dialog>
+<script>
+(()=>{'use strict';
+const URL_='https://script.google.com/macros/s/AKfycbwvyv8joBghE4ueRFNb_LqqmG_s7Z5k4YBIKvODc3sA4rteOWWgE6_vYmQJdCg82kBkwQ/exec';let pin='';try{pin=localStorage.getItem('inv-pin')||sessionStorage.getItem('inv-pin')||''}catch(e){}
+function setPin(v,keep){pin=v;try{sessionStorage.setItem('inv-pin',v);keep?localStorage.setItem('inv-pin',v):localStorage.removeItem('inv-pin')}catch(e){}}
+async function api(fn,args){
+  if(!pin)throw Error('#PIN');
+  let r;try{r=await(await fetch(URL_,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin,fn,args})})).json()}
+  catch(e){throw Error('#連唔到，請檢查網絡再試。未知有冇儲存到，請先睇「發票同收款」。')}
+  if(r.error){if(/^#PIN/.test(r.error))setPin('',false);throw Error(r.error)}
+  return r.ok}
+
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const app=$('#app'),dlg=$('#dlg');
+const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>(n<0?'('+money(-n)+')':Number(n).toLocaleString('en-HK',{minimumFractionDigits:2,maximumFractionDigits:2}));
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pad=n=>String(n).padStart(2,'0');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let L=null,V='month',S=null,M=null,P=null,busy=false;
+
+/* Wording: {M} this month, {P} last month, {Q} three months, {YR} twelve months, {YE} month end, {MS} month start, {S} service year, {Y} year.
+   They are turned into words on the paper, and back again after an edit, so a regular invoice moves on by itself. */
+const ord=n=>n+(n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th');
+const add=(ym,n)=>{const[y,m]=ym.split('-').map(Number),t=y*12+m-1+n;return Math.floor(t/12)+'-'+pad(t%12+1)};
+const mName=ym=>MON[+ym.slice(5)-1]+' '+ym.slice(0,4);
+const lastDay=ym=>new Date(Date.UTC(+ym.slice(0,4),+ym.slice(5),0)).getUTCDate();
+const longDate=d=>ord(+d.slice(8))+' '+mName(d.slice(0,7));
+const first=ym=>longDate(ym+'-01'),end=ym=>longDate(ym+'-'+lastDay(ym));
+const dots=d=>d.split('-').reverse().join('.');
+function words(v){const m=v.month,s=v.start||v.date,e=new Date(s+'T00:00:00Z');e.setUTCFullYear(e.getUTCFullYear()+1);e.setUTCDate(e.getUTCDate()-1);
+  return[['{YR}',first(add(m,-11))+' to '+end(m)],['{Q}',first(add(m,-2))+' to '+end(m)],['{MS}',first(m)],['{S}',dots(s)+' to '+dots(e.toISOString().slice(0,10))],['{YE}',end(m)],['{M}',mName(m)],['{P}',mName(add(m,-1))]]}
+const fill=(t,v)=>words(v).reduce((a,[k,w])=>a.split(k).join(w),t).split('{Y}').join(v.kind==='sec'?(v.start||v.date).slice(0,4):v.month.slice(0,4));
+const unfill=(t,v)=>words(v).reduce((a,[k,w])=>a.split(w).join(k),t);
+const total=v=>Math.round(v.items.reduce((a,i)=>a+(typeof i.a==='number'?i.a:0),0)*100)/100;
+const kind=v=>L.kinds[v.kind];
+/* Two companies kept apart. BV is Blue Valley; KT is Karen Tsang CPA, which has two letterheads (KTC audits, KT Fu Wah). */
+const COS={BV:'Blue Valley',KT:'Karen Tsang CPA'},firmOf=k=>k.firm==='BV'?'BV':'KT',coOf=v=>firmOf(kind(v)),inCo=v=>CO==='all'||coOf(v)===CO,co=v=>`<span class="co ${coOf(v)}">${COS[coOf(v)]}</span>`;
+let CO='all';
+const split=(l,f)=>Object.keys(COS).map(c=>[c,l.filter(v=>coOf(v)===c)]).filter(x=>x[1].length).map(([c,l])=>`<span style="display:inline-block;white-space:nowrap;margin-right:10px"><span class="co ${c}">${COS[c]}</span> HK$${money(l.reduce((t,v)=>t+f(v),0))}</span>`).join('');
+const got=v=>v.paid?v.paid.amt:0,owe=v=>v.void?0:Math.round((total(v)-got(v))*100)/100;
+/* What this client was billed and paid before. The amount received is the starting price. */
+function history(code){const h={};if(code)live().filter(v=>v.code===code&&inCo(v)).sort((a,b)=>a.date<b.date?-1:1).forEach(v=>{const o=h[v.kind]||(h[v.kind]={});o.last=v;if(got(v))o.paid=v});return Object.entries(h).map(([k,o])=>({kind:k,...o,v:o.paid||o.last}))}
+function again(v){if(v.old){const reg=L.regular.find(r=>r.inv.code===v.code&&r.inv.kind===v.kind),it=kind(v).items,rows=structuredClone(reg?reg.inv.items:(v.kind==='acct'?it[2]:it[0]).rows),n=rows.filter(i=>typeof i.a==='number');if(n.length===1)n[0].a=got(v)||total(v);return rows}
+  const n=structuredClone(v),g=got(v),p=n.items.filter(i=>typeof i.a==='number');if(g&&g!==total(v)&&p.length===1)p[0].a=g;return n.items}
+function priceOf(item){const n=item.rows.findIndex(r=>typeof r.a==='number');if(n<0||!S.code)return null;const h=live().filter(v=>v.code===S.code&&v.kind===S.kind&&(v.items.some(i=>i.t===item.rows[n].t)||v.old&&v.kind==='aud'&&item===L.kinds.aud.items[0])).sort((a,b)=>a.date<b.date?1:-1),v=h.find(got)||h[0];const f=v&&again(v).find(i=>i.t===item.rows[n].t);return f?f.a:null}
+
+/* The paper */
+const HEAD={BV:'<div class="lh"><b>BLUE VALLEY LIMITED</b>Room 30, 1st Floor, Hung Kwong Shopping Arcade<br>2A-P Tung Choi Street, Kowloon<br>九龍通菜街 2A-P 號鴻光商場 1 樓 30 室<br>Tel 電話: 2770 2009 &nbsp; Fax 傳真: 2770 9299</div>',
+KTC:'<div class="lh"><b>Karen Tsang &amp; Co., Certified Public Accountants</b><b>曾玉梅會計師事務所</b>Unit 1, 9/F, Nan Fung Commercial Centre, 19 Lam Lok Street, Kowloon Bay, Kowloon, Hong Kong<br>香港九龍灣臨樂街 19 號南豐商業中心 9 樓 1 室<br>Tel 電話: (852) 2770 2009 &nbsp; Fax 傳真: (852) 2770 9299<br>Email 電郵: karen@karenymtsangcpa.com</div>',
+KT:'<div class="lh"><b>Karen Yuk Mui Tsang CPA (Practising)</b><b>曾玉梅執業會計師</b>Room 30, 1st Floor, Hung Kwong Shopping Arcade, 2A-P Tung Choi Street, Kowloon<br>九龍通菜街 2A-P 號鴻光商場 1 樓 30 室<br>Tel 電話: 2770 2009 &nbsp; Fax 傳真: 2770 9299<br>E-mail: karen@karenymtsangcpa.com</div>'};
+const NOTES='備註 Notes:\n1. 所付款項恕不退還。The payment made is non-refundable.\n2. 其他額外之公司秘書服務，如增/減/轉董事/股權/註冊資本、轉註冊地址/公司名稱、編製特別會議紀錄等服務，原則上每次按服務時間（每小時 HKD500）收費。相關之代墊費用，屆時將會實報實銷。\nOther additional company secretarial services such as increase/decrease/change of directors/shareholdings/authorized share capital, change registered office/company name, preparing special minutes, etc. will be principally charged on time basis (HKD500.00 per hour). Related disbursements will be charged when incurred.';
+function sheet(v,ed){
+  const k=kind(v),ce=(f,ph)=>ed?` contenteditable="true" spellcheck="false" data-e="${f}" data-ph="${ph||''}"`:'',chop=v.chop&&L.chops[k.firm],
+  x=v.txt||{},fx=(f,d,tag='span',c='')=>{const t=x[f]==null?d:x[f];return t||ed?`<${tag}${c?` class="${c}"`:''} style="white-space:pre-line"${ed?` contenteditable="true" spellcheck="false" data-x="${f}"`:''}>${esc(t)}</${tag}>`:''};
+  const amt=a=>a==='w'?'Waived 免收':typeof a==='number'?money(a):'';
+  return `<div class="sheet"><div class="paper ${k.box?'box':''} ${ed?'edit':''}">${x.lh==null?HEAD[k.firm].replace('<div class="lh"',ed?'<div class="lh" contenteditable="true" spellcheck="false" data-x="lh"':'$&'):fx('lh','','div','lh plain')}<h3>${fx('title','發票 INVOICE')}</h3>
+  <div class="to"><span${ed?' data-date tabindex="0" role="button"':''}>${esc(longDate(v.date))}</span>${fx('ref','Our ref: '+v.code)}<div class="n"><b${ce('name','客戶名 Client')}>${esc(v.name)}</b><span${ce('addr',ed?'地址（可以唔填）Address':'')}>${esc(v.addr)}</span></div><span class="no">Invoice no. <span${ed?' contenteditable="true" spellcheck="false" data-no':''}>${esc(v.no)}</span></span></div>
+  <table><tr><th>${fx('dh','Description')}</th><th>${fx('ah','HKD')}</th></tr>${v.items.map((i,n)=>`<tr data-n="${n}"><td class="t"><div class="${i.h?'hd':''}"${ce('t','打字 Type here')}>${esc(fill(i.t,v))}</div></td><td class="a"${''}><div${i.h?'':ce('a','金額')}>${esc(amt(i.a))}</div>${ed?'<span class="tools"><button data-t="add" aria-label="下面加一行">＋</button><button data-t="up" aria-label="上移">↑</button><button data-t="down" aria-label="下移">↓</button><button data-t="cut" aria-label="刪除">✕</button></span>':''}</td></tr>`).join('')||`<tr><td class="hint" colspan="2">${ed?'撳左邊嘅項目，就會加落呢度<br>Tap an item to add it here':''}</td></tr>`}
+  ${ed?'<tr class="plus"><td colspan="2"><button data-plus="line">＋ 加一行</button><button data-plus="head">＋ 加標題</button></td></tr>':''}<tr class="tot"><td>${fx('tl','合計 Total')}</td><td class="a"><span>${money(total(v))}</span></td></tr></table>${k.box?fx('notes',NOTES,'div','notes'):''}
+  ${v.bank&&L.bank[k.firm]?fx('bank','Bank account details\n'+L.bank[k.firm].join('\n'),'div','bank'):''}
+  <div class="sign">${chop?`<div class="chop" style="--x:${+v.chop.x};--y:${+v.chop.y}"><img alt="公司印" src="${esc(chop)}"></div>`:''}<p>${fx('sign','授權人簽署 Authorized signature')}</p>${fx('due','此乃即期發票 This invoice is due on presentation\n錯漏除外 E. & O. E.','p','due')}</div></div></div>`}
+const CHOP=()=>({x:40,y:4});
+
+/* Talking to the script */
+function call(fn,...args){busy=true;return api(fn,args).then(r=>{busy=false;return r},e=>{busy=false;throw e})}
+const refresh=async()=>{L=await call('lists')};
+function ask(html,yes,quiet){return new Promise(res=>{dlg.innerHTML=html+`<div class="go"><button data-x>${quiet||'返去'}</button>${yes?`<button class="main" data-y>${yes}</button>`:''}</div>`;$('[data-x]',dlg).onclick=()=>dlg.close();dlg.onclose=()=>res(dlg.returnValue==='y');dlg.returnValue='';if(yes)$('[data-y]',dlg).onclick=()=>dlg.close('y');dlg.showModal()})}
+const oops=e=>ask('<h1>未做到</h1><p>'+esc(String(e.message||e).replace(/^#/,''))+'</p>','');
+function top(){
+  $('#top').innerHTML=(typeof DEMO!=='undefined'?`<div class="demo">${DEMO}</div>`:'')+'<header><h1>開發票</h1><nav>'+[['month','每月發票'],['new','開新發票'],['past','發票同收款'],['chop','公司印']].map(([k,t])=>`<button data-v="${k}"${V===k?' aria-current="page"':''}>${t}</button>`).join('')+`</nav><div class="cos" role="group" aria-label="公司">${[['all','兩間公司'],...Object.entries(COS)].map(([k,t])=>`<button data-co="${k}" aria-pressed="${CO===k}">${t}</button>`).join('')}</div></header>`;
+  $$('[data-co]').forEach(b=>b.onclick=async()=>{const c=b.dataset.co;if(c===CO)return;
+    if(V==='new'&&S&&c!=='all'&&coOf(S)!==c){if(S.edit||(S.items.length&&!await ask('<h1>轉做另一間公司？</h1><p>發票上面嘅項目會清走，客戶會留低。</p>','轉')))return S.edit&&oops('#改緊已經開咗嘅發票，唔可以轉公司。');snap();S.kind=c==='BV'?'acct':'aud';S.txt={};S.items=[];S.no=nextNo(S.kind,S.date);S.bank=true;S.chop=null;delete S.own;delete S.reg}
+    CO=c;P=null;if(V==='month')M=null;draw()});
+  $$('[data-v]').forEach(b=>b.onclick=()=>{V=b.dataset.v;if(V==='new'&&(!S||S.edit||!inCo(S))){S=blank();hist=[]};draw()})}
+function draw(){top();({month:monthView,new:canvas,past:pastView,chop:chopView})[V]();scrollTo(0,0)}
+const nextNo=(k,date,skip=0)=>{const s=L.kinds[k].series+'/'+date.slice(0,4)+'/';return s+String((L.last[s]||0)+1+skip).padStart(3,'0')};
+
+/* 1. Monthly invoices */
+const live=()=>L.issued.filter(v=>!v.void);
+const dueIn=ym=>L.regular.filter(r=>inCo(r.inv)&&(r.every!==3||+ym.slice(5)%3===r.at%3));
+function runOf(ym){const seq={};return dueIn(ym).map(r=>{
+  const was=live().find(v=>v.reg===r.id&&v.month===ym),v={...structuredClone(r.inv),id:uid(),reg:r.id,month:ym,date:ym+'-01',chop:M&&M.chop?CHOP():null},n=seq[r.inv.kind]=(seq[r.inv.kind]||0);
+  return{r,was,v,on:!was}})}
+function paidTag(x){if(x.was)return owe(x.was)<=0?' <span class="tag ok">已收錢</span>':' <span class="tag no">未收錢</span>';const p=live().filter(v=>v.reg===x.r.id&&v.month<M.ym).pop();return p?owe(p)<=0?` <span class="tag ok">上次收 ${money(got(p))}</span>`:` <span class="tag no">上次未收 ${money(owe(p))}</span>`:''}
+function number(){const c={};M.rows.forEach(x=>{if(!x.was){x.v.no='';if(x.on){c[x.v.kind]=(c[x.v.kind]||0);x.v.no=nextNo(x.v.kind,x.v.date,c[x.v.kind]++)}}})}
+function monthView(keep){
+  if(!keep||!M){const t=L.today.slice(0,7);M={ym:M?M.ym:+L.today.slice(8)>=20?add(t,1):t,chop:true,at:0};M.rows=runOf(M.ym)}
+  number();const on=M.rows.filter(x=>x.on&&!x.was),sum=on.reduce((a,x)=>a+total(x.v),0),x=M.rows[M.at];
+  const ms=[-2,-1,0,1,2].map(n=>add(L.today.slice(0,7),n));
+  app.innerHTML=`<div class="desk wide"><section class="panel"><div class="two"><label class="f">月份 Month<select id="ym">${ms.map(m=>`<option value="${m}"${m===M.ym?' selected':''}>${mName(m)}</option>`).join('')}</select></label><div style="align-self:end"><button id="chopall" aria-pressed="${M.chop}" style="width:100%">公司印 ${M.chop?'✓':''}</button></div></div>
+  <h2>${M.rows.length} 個客戶 <small>撳個名睇發票</small></h2><div class="rows">${M.rows.map((x,i)=>`<div class="row${i===M.at?' on':''}" data-i="${i}">${x.was?'<span aria-hidden="true">✓</span>':`<input type="checkbox" aria-label="開 ${esc(x.v.name)}"${x.on?' checked':''}>`}<button data-look><b>${esc(x.v.name)}</b><br><small>${x.was?'已開 '+esc(x.was.no):esc(x.v.no||'今次唔開')} · ${esc(kind(x.v).name)}</small> ${CO==='all'?co(x.v):''}${paidTag(x)}</button>${x.was?`<span class="done">${money(total(x.was))}</span>`:x.v.items.filter(i=>typeof i.a==='number').length===1?`<input class="amt" inputmode="decimal" aria-label="金額" value="${total(x.v)}">`:`<span class="done">${money(total(x.v))}</span>`}</div>`).join('')||'<p class="soft">呢個月冇固定發票。</p>'}</div></section>
+  <section><div class="wrap">${x?sheet(x.was||x.v):''}</div>${x&&!x.was?'<p style="text-align:center"><button id="edit">改呢張發票嘅字</button> <button class="quiet" id="stop">以後唔再定期開</button></p>':''}</section></div>
+  <div class="bar"><div><span class="say">${on.length?`<b>${on.length} 張</b> 共 HK$${money(sum)}${CO==='all'?`<br><small>${split(on.map(x=>x.v),total)}</small>`:' '+co(on[0].v)}`:'呢個月全部開晒'}</span>${M.rows.some(x=>x.was)?'<button id="pr">列印呢個月已開嘅</button>':''}<button class="main" id="go"${on.length?'':' disabled'}>一次過開 ${on.length} 張</button></div></div>`;
+  $('#ym').onchange=e=>{M.ym=e.target.value;M.at=0;M.rows=runOf(M.ym);monthView(true)};
+  $('#chopall').onclick=()=>{M.chop=!M.chop;M.rows.forEach(x=>x.v.chop=M.chop?CHOP():null);monthView(true)};
+  $$('.row').forEach(r=>{const i=+r.dataset.i,x=M.rows[i];$('[data-look]',r).onclick=()=>{M.at=i;monthView(true)};const c=$('[type=checkbox]',r),a=$('.amt',r);
+    if(c)c.onchange=()=>{x.on=c.checked;M.at=i;monthView(true)};
+    if(a)a.onchange=()=>{const n=parse(a.value);if(typeof n==='number'&&n>0)x.v.items.find(t=>typeof t.a==='number').a=n;M.at=i;monthView(true)}});
+  if($('#edit'))$('#edit').onclick=()=>{S={...structuredClone(x.v),no:nextNo(x.v.kind,x.v.date),back:'month'};hist=[];V='new';draw()};
+  if($('#stop'))$('#stop').onclick=async()=>{if(await ask(`<h1>以後唔再定期開？</h1><p>${esc(x.v.name)}，${esc(kind(x.v).name)}。之前開咗嘅發票唔會變。</p>`,'唔再開')){try{await call('stopRegular',x.r.id);await refresh();M=null;monthView()}catch(e){oops(e)}}};
+  if($('#pr'))$('#pr').onclick=()=>print(M.rows.filter(x=>x.was).map(x=>x.was),mName(M.ym)+' invoices');
+  $('#go').onclick=async()=>{if(!await ask(`<h1>開 ${on.length} 張發票？</h1><p>${mName(M.ym)}，共 HK$${money(sum)}。<br>${split(on.map(x=>x.v),total)}</p><p>每間公司順住自己嘅號碼開，${esc(on[0].v.no)} 開始。</p>`,'開發票'))return;
+    try{const out=await call('issue',on.map(x=>x.v));await refresh();M.rows=runOf(M.ym);M.at=0;monthView(true);done(out)}catch(e){oops(e)}}}
+async function done(out){if(await ask(`<h1>開咗 ${out.length} 張發票</h1><p>${out.length>1?esc(out[0].no)+' 至 '+esc(out[out.length-1].no):esc(out[0].no)+'，'+esc(out[0].name)}<br>已記低喺收入總檔。</p>${out.some(v=>v.warn)?`<p class="warn">Job 清單搵唔到以下工作，所以未剔「已出單」：<br>${out.filter(v=>v.warn).map(v=>esc(v.name+'，'+v.warn)).join('<br>')}<br>新一年要先喺收入總檔撳「⚙️ 系統 → 開新一年嘅 job」。有咗之後會自動補剔。</p>`:''}`,'列印 / 存做 PDF','完成'))print(out,out.length>1?mName(out[0].month)+' invoices':out[0].name+' '+out[0].no.replace(/\//g,'-'))}
+function print(list,name){$('#print').innerHTML=list.map(v=>sheet(v)).join('');const t=document.title;document.title=name;Promise.all($$('#print img').map(i=>i.decode().catch(()=>0))).then(()=>{window.print();setTimeout(()=>{document.title=t},1000)});
+  if(typeof DEMO!=='undefined')setTimeout(()=>ask('<h1>試用版未可以列印</h1><p>正式網頁會喺呢度彈出列印，揀「存做 PDF」就得。</p>',''),200)}
+
+/* 2. The canvas */
+const parse=s=>{s=String(s).trim();if(/waive|免收/i.test(s))return'w';const m=s.replace(/[,\s]|HK?\$|HKD/gi,''),n=/^\((.+)\)$/.exec(m)?-RegExp.$1:m===''?NaN:+m;return isFinite(n)?Math.round(n*100)/100:''};
+let hist=[];const snap=()=>{const j=JSON.stringify(S);if(hist[hist.length-1]!==j){hist.push(j);if(hist.length>60)hist.shift()}};
+const blank=()=>({id:uid(),kind:CO==='KT'?'aud':'acct',code:'',name:'',addr:'',date:L.today,month:L.today.slice(0,7),start:L.today,items:[],chop:null,bank:true,no:nextNo(CO==='KT'?'aud':'acct',L.today)});
+/* The client's latest year end that has passed, from 年結月份 in the income file. */
+function yearEnd(code){const c=L.clients.find(c=>c[0]===code),m=c&&c[3]?MON.findIndex(x=>x.slice(0,3)===c[3])+1:0;if(!m)return'';const y=+L.today.slice(0,4),t=y+'-'+pad(m);return t+'-'+lastDay(t)<=L.today?t:(y-1)+'-'+pad(m)}
+const flat=t=>t.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]/g,'');
+function search(q){const all=flat(q),w=q.toLowerCase().split(/[^a-z0-9\u3400-\u9fff]+/).filter(Boolean);return all?L.clients.filter(c=>flat(c[0])===all||w.every(x=>flat(c[1]).includes(x))).slice(0,7):[]}
+function canvas(){
+  const k=kind(S),ed=S.reg&&S.back,secr=S.kind==='sec',past=S.edit?[]:history(S.code);
+  app.innerHTML=`<div class="desk"><section class="panel"><h2>1. 客戶 <small>Client</small></h2><input id="q" autocomplete="off" placeholder="打部分名" value="" aria-label="客戶"><div class="list" id="hits" hidden></div>
+  ${S.edit?'<p class="warn">你改緊已經開咗嘅發票。號碼唔變。</p>':''}${past.length?`<h2>以前收過幾多 <small>撳一下照上次開</small></h2><div class="add">${past.map((h,i)=>{const g=got(h.v),t=total(h.v);return`<button data-h="${i}"><span style="white-space:normal;color:inherit"><b>${esc(L.kinds[h.kind].name)}</b><br><small>${esc(mName(h.v.date.slice(0,7)))} 開 ${money(t)}${g?`，收到 ${money(g)}`:'，未收錢'}</small></span><span style="flex:none">${money(g||t)} ＋</span></button>`}).join('')}</div>`:''}
+  <h2>2. 咩工作 <small>Kind of work</small></h2>${Object.keys(COS).filter(c=>CO==='all'||c===CO).map(c=>`<p class="cohead"><span class="co ${c}">${COS[c]}</span></p><div class="pick">${Object.entries(L.kinds).filter(([,x])=>firmOf(x)===c).map(([id,x])=>`<button data-k="${id}" aria-pressed="${id===S.kind}">${esc(x.name)}<small>${esc(x.short)}</small></button>`).join('')}</div>`).join('')}
+  <div class="two" style="margin-top:12px"><label class="f">發票日期<input id="date" type="date" value="${S.date}"></label>${secr?`<label class="f">服務年度由<input id="start" type="date" value="${S.start||S.date}"></label>`:`<label class="f">邊個月 / 年結<input id="mon" type="month" value="${S.month}"></label>`}</div>
+  <h2>3. 收咩費 <small>Tap to add</small></h2><div class="add">${k.items.map((i,n)=>`<button data-a="${n}"><b>${esc(i.name)}</b><span>${priceOf(i)!=null&&i.rows.filter(r=>typeof r.a==='number').length===1?'上次 '+money(priceOf(i)):money(i.rows.reduce((a,r)=>a+(+r.a||0),0))} ＋</span></button>`).join('')}<button data-a="line"><b>其他項目，自己打</b><span>＋</span></button><button data-a="disc"><b>特別折扣 Discount</b><span>＋</span></button></div>
+  <h2>4. 蓋印 <small>Chop</small></h2><div class="pick"><button id="chop" aria-pressed="${!!S.chop}">公司印<small>可以拖去其他位</small></button><button id="bank" aria-pressed="${!!S.bank}">銀行戶口<small>Bank details</small></button></div>
+  <p style="margin:14px 0 0"><button class="quiet" id="undo"${hist.length?'':' disabled'}>還原上一步</button><button class="quiet" id="reg">每月自動開呢張</button><button class="quiet" id="clr">清空重新開</button></p></section>
+  <section><p class="soft" style="margin:0 0 8px;text-align:center">發票上面所有字、金額、號碼同銀行戶口，撳落去就可以改</p><div class="wrap">${sheet(S,true)}</div></section></div>
+  <div class="bar"><div><span class="say"><b>HK$${money(total(S))}</b> <small>${esc(S.no)}</small></span><p class="err" id="err" role="alert"></p>${ed?'<button id="saveall">以後每月都用呢啲字</button>':''}<button class="main" id="go">${S.edit?'儲存更改':'開發票'}</button></div></div>`;
+  const re=()=>{const y=scrollY;canvas();scrollTo(0,y)},q=$('#q'),box=$('#hits');
+  q.oninput=()=>{const h=search(q.value);box.hidden=!q.value.trim();box.innerHTML=h.map(c=>`<button data-c="${esc(c[0])}"><b>${esc(c[1])}</b> <small>${esc(c[0])}</small></button>`).join('')||'<p class="soft">搵唔到。可以直接喺發票上面打個名。</p>';
+    $$('[data-c]',box).forEach(b=>b.onclick=()=>{snap();const c=L.clients.find(c=>c[0]===b.dataset.c);S.code=c[0];S.name=c[1];S.addr=c[2]||'';delete S.reg;if(S.kind==='aud')S.month=yearEnd(S.code)||S.month;re()})};
+  q.onkeydown=e=>{if(e.key==='Enter'){const b=$('[data-c]',box);if(b)b.click()}};
+  $$('[data-k]').forEach(b=>b.onclick=async()=>{const n=b.dataset.k;if(n===S.kind)return;if(S.items.length&&!await ask('<h1>轉做另一種工作？</h1><p>發票上面嘅項目會清走，客戶會留低。</p>','轉'))return;snap();S.kind=n;S.txt={};S.items=[];S.no=nextNo(n,S.date);S.bank=true;delete S.reg;S.month=n==='aud'&&yearEnd(S.code)||L.today.slice(0,7);re()});
+  $('#date').onchange=e=>{if(e.target.value){snap();S.date=e.target.value;if(!S.edit&&!S.own)S.no=nextNo(S.kind,S.date);re()}};
+  if($('#mon'))$('#mon').onchange=e=>{if(/^\d{4}-\d\d$/.test(e.target.value)){S.month=e.target.value;re()}};if($('#start'))$('#start').onchange=e=>{if(e.target.value){S.start=e.target.value;re()}};
+  $$('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a,pr=k.items[a]&&priceOf(k.items[a]);snap();S.items.push(...structuredClone(a==='line'?[{t:'',a:''}]:a==='disc'?[{t:'Special discount 特別折扣',a:-500}]:k.items[a].rows).map(i=>pr!=null&&typeof i.a==='number'&&k.items[a].rows.filter(r=>typeof r.a==='number').length===1?{...i,a:pr}:i));re();
+    const tr=$$('.paper tr[data-n]').pop();if(a==='line')$('[data-e=t]',tr).focus();if(innerWidth>820)tr.scrollIntoView({block:'nearest'})});
+  $('#chop').onclick=()=>{if(!L.chops[k.firm]){V='chop';return draw()}snap();S.chop=S.chop?null:CHOP();re()};$('#bank').onclick=()=>{snap();S.bank=!S.bank;re()};
+  $('#clr').onclick=async()=>{if(!S.items.length&&!S.name||await ask('<h1>清空呢張發票？</h1>','清空')){snap();S=blank();re()}};
+  $('#undo').onclick=()=>{const j=hist.pop();if(j){S=JSON.parse(j);re()}};
+  $$('[data-h]').forEach(b=>b.onclick=async()=>{const h=past[b.dataset.h],v=h.v;if(S.items.length&&!await ask('<h1>換做上次嘅內容？</h1><p>而家發票上面嘅項目會清走。</p>','換'))return;snap();
+    S.kind=h.kind;S.items=again(v);S.txt={...(v.txt||{})};S.bank=v.old||v.bank;S.addr=v.addr||S.addr;S.no=nextNo(S.kind,S.date);
+    if(v.kind==='sec'){const d=v.start||v.date;S.start=(+d.slice(0,4)+1)+d.slice(4)}else S.month=v.kind==='aud'?(v.old&&yearEnd(v.code)||add(v.month,12)):L.today.slice(0,7);re()});
+  $$('[data-plus]').forEach(b=>b.onclick=()=>{snap();S.items.push(b.dataset.plus==='head'?{t:'',h:1,a:''}:{t:'',a:''});re();$$('.paper tr[data-n] [data-e=t]').pop().focus()});
+  const dd=$('[data-date]');dd.onclick=()=>{const i=$('#date');i.focus();try{i.showPicker()}catch(e){}};dd.onkeydown=e=>{if(e.key==='Enter')dd.onclick()};
+  $$('.paper [contenteditable]').forEach(el=>{el.onfocus=snap;el.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
+  $$('[data-x]').forEach(el=>{el.oninput=()=>{(S.txt=S.txt||{})[el.dataset.x]=el.innerText.replace(/\u00a0/g,' ').replace(/\n$/,'')}});
+  const no=$('[data-no]');no.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();no.blur()}};no.oninput=()=>{S.no=no.textContent.trim();S.own=true;$('#err').textContent='';$('.bar small').textContent=S.no};if(S.edit)no.removeAttribute('contenteditable');
+  $$('[data-e]').forEach(el=>{const f=el.dataset.e,tr=el.closest('tr');
+    el.onkeydown=e=>{if(e.key==='Enter'&&(f==='a'||f==='name')){e.preventDefault();el.blur()}};
+    el.oninput=()=>{const t=el.innerText.replace(/\u00a0/g,' ').replace(/\n$/,'');if(f==='name'||f==='addr')S[f]=t;else{const i=S.items[tr.dataset.n];if(f==='t')i.t=unfill(t,S);else i.a=parse(t)}};
+    if(f==='a')el.onblur=()=>{const a=S.items[tr.dataset.n].a;el.textContent=a==='w'?'Waived 免收':typeof a==='number'?money(a):'';$('.tot .a span').textContent=money(total(S));$('.bar b').textContent='HK$'+money(total(S))}});
+  $$('.tools button').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const n=+b.closest('tr').dataset.n,t=b.dataset.t,I=S.items;snap();if(t==='add'){I.splice(n+1,0,{t:'',a:''});re();return $(`tr[data-n="${n+1}"] [data-e=t]`).focus()}if(t==='cut')I.splice(n,1);else{const o=t==='up'?n-1:n+1;if(o<0||o>=I.length)return;[I[n],I[o]]=[I[o],I[n]]}re()}});
+  const c=$('.edit .chop');if(c)c.onpointerdown=e=>{e.preventDefault();snap();c.setPointerCapture(e.pointerId);const em=parseFloat(getComputedStyle(c).fontSize),x0=e.clientX,y0=e.clientY,o={...S.chop};
+    c.onpointermove=m=>{S.chop.x=Math.max(0,Math.min(43,o.x+(m.clientX-x0)/em));S.chop.y=Math.max(-2,Math.min(60,o.y-(m.clientY-y0)/em));c.style.setProperty('--x',S.chop.x);c.style.setProperty('--y',S.chop.y)};c.onpointerup=()=>{c.onpointermove=null}};
+  const bad=()=>!S.name.trim()?'請先揀客戶。':!S.items.length?'請加最少一個項目。':S.items.some(i=>!i.t.trim())?'有一行未打字。':!(total(S)>0)?'金額要大過 0。':!/^[A-Za-z]+\/20\d\d\/\d+$/.test(S.no)?'發票號碼要好似 BVA/2026/001 咁。':L.issued.some(v=>v.id!==S.id&&v.no.toUpperCase()===S.no.toUpperCase())?'呢個號碼用過喇。':'';
+  $('#reg').onclick=async()=>{const m=bad();if(m)return $('#err').textContent=m;if(await ask(`<h1>每月自動開？</h1><p>${esc(S.name)} 會加入「每月發票」。發票上面嘅月份會自己跟住轉。</p><label class="f">幾耐開一次<select id="ev"><option value="1">每月</option><option value="3">每 3 個月</option></select></label>`,'加入')){
+    try{await call('saveRegular',{id:uid(),every:+$('#ev').value,at:+S.month.slice(5),inv:tidy(S)});await refresh();M=null;ask('<h1>加咗</h1><p>下次開「每月發票」就會見到。</p>','','好')}catch(e){oops(e)}}};
+  if($('#saveall'))$('#saveall').onclick=async()=>{const r=L.regular.find(r=>r.id===S.reg);try{await call('saveRegular',{...r,inv:tidy(S)});await refresh();S=null;M=null;V='month';draw()}catch(e){oops(e)}};
+  $('#go').onclick=async()=>{const m=bad();$('#err').textContent=m;if(m)return;
+    if(S.edit){if(!await ask(`<h1>儲存 ${esc(S.no)}？</h1><p>HK$${money(total(S))}。收入總檔會一齊改。</p>`,'儲存'))return;const v={...S};delete v.edit;delete v.back;try{await call('update',v);await refresh();P=S.id;S=null;hist=[];M=null;V='past';draw()}catch(e){oops(e)}return}
+    const same=live().find(v=>v.code&&v.code===S.code&&v.kind===S.kind&&v.month===S.month&&S.kind!=='sec');
+    if(!await ask(`<h1>開呢張發票？</h1><p>${co(S)}<br>${esc(S.no)}<br><b>${esc(S.name)}</b><br>HK$${money(total(S))}</p>${same?`<p class="err">呢個客今個月已經開咗 ${esc(same.no)}。</p>`:''}${S.chop?'':'<p class="soft">未蓋公司印。</p>'}`,'開發票'))return;
+    try{const out=await call('issue',[{...S,back:undefined}]);await refresh();S=null;hist=[];M=null;V='past';filter='all';P=out[0].id;draw();done(out)}catch(e){oops(e)}}}
+const tidy=v=>({kind:v.kind,code:v.code,name:v.name,addr:v.addr,items:v.items,bank:v.bank,txt:v.txt});
+
+/* 3. Past invoices and payments */
+let filter='owe';
+function pastView(){
+  const all=L.issued.filter(inCo).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.no<b.no?1:-1),un=all.filter(x=>owe(x)>0),ok=all.filter(x=>!x.void&&owe(x)<=0),show={all,owe:un,ok}[filter],v=all.find(x=>x.id===P)||show[0];
+  const sum=l=>Math.round(l.reduce((t,x)=>t+(l===un?owe(x):total(x)),0)).toLocaleString('en-HK');
+  app.innerHTML=`<div class="desk wide"><section class="panel"><input id="pq" placeholder="搵客戶或者發票號碼" aria-label="搵發票"><div class="sums">${[['owe','未收錢',un],['ok','已收錢',ok],['all','全部',all.filter(x=>!x.void)]].map(([k,t,l])=>`<button data-fl="${k}" aria-pressed="${filter===k}">${t} ${l.length}<small>HK$${sum(l)}</small></button>`).join('')}</div>
+  ${CO==='all'&&show.length?`<p class="soft">${split(filter==='owe'?un:filter==='ok'?ok:all.filter(x=>!x.void),filter==='owe'?owe:total)}</p>`:''}<div class="rows">${show.map(x=>{const part=got(x)>0&&owe(x)>0;return`<div class="row past${x===v?' on':''}${x.void?' void':''}" data-s="${esc(flat(x.name+x.no+x.code))}"><button data-p="${esc(x.id)}"><b>${esc(x.name)}</b><br><small>${esc(x.no)} · ${esc(longDate(x.date))}${x.void?' · 已取消':''}</small> ${CO==='all'?co(x):''}${x.paid?`<br><span class="tag ${part?'no':'ok'}">${part?`收咗 ${money(got(x))}，欠 ${money(owe(x))}`:'收錢 '+esc(longDate(x.paid.date))}${x.paid.bank?' · 銀行':''}</span>`:''}</button>${x.void?'<span></span>':`<label class="paid"><span>${money(total(x))}</span><input type="checkbox" data-pay="${esc(x.id)}" aria-label="${esc(x.name)} 已收錢"${owe(x)<=0?' checked':''}></label>`}</div>`}).join('')||'<p class="soft">冇發票。</p>'}</div><p class="soft">剔咗就係已經收到錢。</p></section>
+  <section>${!v?'':v.old?`<div class="panel"><h2>${esc(v.name)}</h2><p>${esc(v.no)}<br>${esc(longDate(v.date))}<br>${esc(kind(v).name)} ${co(v)}<br>HK$${money(total(v))}</p><p class="soft">呢張係以前用 Word 開嘅，呢度只有金額同收款紀錄。撳「照抄開新一張」可以用番個金額。</p></div>`:`<div class="wrap">${sheet(v)}</div>`}</section></div>${v?`<div class="bar"><div><span class="say"><b>${esc(v.no)}</b> ${v.void?'已取消':owe(v)>0?`<span class="tag no">未收 ${money(owe(v))}</span>`:'<span class="tag ok">已收錢</span>'}</span>${v.void?'':`<button id="vd">取消發票</button>${v.old?'':'<button id="ed">更改</button>'}`}<button id="cp">照抄開新一張</button>${v.old?'':'<button class="main" id="pr">列印 / 存做 PDF</button>'}</div></div>`:''}`;
+  $('#pq').oninput=e=>{const f=flat(e.target.value);$$('[data-s]').forEach(r=>{r.style.display=r.dataset.s.includes(f)?'':'none'})};
+  $$('[data-fl]').forEach(b=>b.onclick=()=>{filter=b.dataset.fl;P=null;pastView()});
+  $$('[data-p]').forEach(b=>b.onclick=()=>{P=b.dataset.p;pastView()});
+  $$('[data-pay]').forEach(c=>c.onclick=async e=>{e.preventDefault();const x=L.issued.find(i=>i.id===c.dataset.pay);
+    if(owe(x)<=0){if(!await ask(`<h1>改返做未收錢？</h1><p>${esc(x.name)}<br>${esc(x.no)}</p>`,'未收錢'))return;try{await call('pay',x.id,null);await refresh();P=x.id;pastView()}catch(e){oops(e)}return}
+    if(!await ask(`<h1>收到錢？</h1><p>${co(x)}<br><b>${esc(x.name)}</b><br>${esc(x.no)}，HK$${money(total(x))}</p><div class="two"><label class="f">總共收到幾多<input id="pa" inputmode="decimal" value="${total(x)}"></label><label class="f">邊日收到<input id="pd" type="date" max="${L.today}" value="${L.today}"></label></div><p class="soft">未收齊就改金額，張發票會留喺「未收錢」。</p>`,'已收錢'))return;
+    const n=parse($('#pa').value),d=$('#pd').value;if(!(typeof n==='number'&&n>0)||!d)return oops('#請填金額同日期。');try{await call('pay',x.id,{amt:n,date:d});await refresh();P=x.id;M=null;pastView()}catch(e){oops(e)}});
+  if(!v)return;
+  if(!v.old)$('#pr').onclick=()=>print([v],v.name+' '+v.no.replace(/\//g,'-'));
+  $('#cp').onclick=()=>{S={chop:null,bank:true,addr:'',...structuredClone(v),items:v.old?again(v):structuredClone(v.items),id:uid(),date:L.today,month:L.today.slice(0,7),no:nextNo(v.kind,L.today)};['reg','void','paid','own','old'].forEach(k=>delete S[k]);hist=[];V='new';draw()};
+  if($('#ed'))$('#ed').onclick=()=>{S={...structuredClone(v),edit:true};hist=[];V='new';draw()};
+  if($('#vd'))$('#vd').onclick=async()=>{if(await ask(`<h1>取消 ${esc(v.no)}？</h1><p>號碼會保留，唔會再用。收入總檔會寫明已取消。</p>${got(v)?`<p class="err">呢張已經收咗 ${money(got(v))}。</p>`:''}`,'取消呢張發票')){try{await call('cancel',v.id);await refresh();M=null;pastView()}catch(e){oops(e)}}}}
+
+/* 4. Chops */
+function chopView(){
+  app.innerHTML=`<div class="desk" style="grid-template-columns:minmax(0,1fr)"><section class="panel"><h2>公司印 <small>Company chops</small></h2><p class="soft">印喺白紙，影相或者掃描，再揀張相。網頁會自動去走白色底。</p><div class="chops">${[['BV','Blue Valley Limited'],['KTC','Karen Tsang & Co.'],['KT','Karen Yuk Mui Tsang CPA (Practising)']].map(([f,n])=>`<div><b>${esc(n)}</b>${L.chops[f]?`<img alt="" src="${esc(L.chops[f])}">`:'<p class="soft">未有</p>'}<label class="f">換過張相<input type="file" accept="image/*" data-f="${f}"></label></div>`).join('')}</div><p class="err" id="err" role="alert"></p></section></div>`;
+  $$('[data-f]').forEach(i=>i.onchange=async()=>{try{await call('saveChop',i.dataset.f,await clean(i.files[0]));await refresh();chopView()}catch(e){$('#err').textContent='呢張相用唔到，請試另一張。'}})}
+async function clean(file){ // white paper becomes see-through, then the empty edges are cut off
+  const b=await createImageBitmap(file),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});c.width=b.width*s;c.height=b.height*s;g.drawImage(b,0,0,c.width,c.height);
+  const d=g.getImageData(0,0,c.width,c.height),p=d.data,lum=[];for(let i=0;i<p.length;i+=40)lum.push(Math.min(p[i],p[i+1],p[i+2]));lum.sort((a,b)=>a-b);const paper=Math.max(120,lum[Math.floor(lum.length*.75)])*.86;
+  let x0=c.width,y0=c.height,x1=0,y1=0;for(let i=0,n=0;i<p.length;i+=4,n++){const m=Math.min(p[i],p[i+1],p[i+2]),a=p[i+3]*Math.max(0,Math.min(1,(paper-m)/(paper*.45)));p[i+3]=a;if(a>90){const x=n%c.width,y=n/c.width|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
+  if(x1<=x0||y1<=y0)throw Error('blank');g.putImageData(d,0,0);const o=document.createElement('canvas'),k=Math.min(1,420/(x1-x0));o.width=(x1-x0+1)*k;o.height=(y1-y0+1)*k;o.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);return o.toDataURL('image/png')}
+
+function login(m){$('#top').innerHTML='<header><h1>開發票</h1></header>';app.innerHTML=`<form class="panel" style="max-width:380px;margin:40px auto"><h2>密碼</h2><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="密碼"><p class="err" role="alert">${esc(m||'')}</p><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="keep" type="checkbox" style="width:22px;min-height:22px">呢部係我自己嘅電腦，記住密碼</label><button class="main" style="width:100%">入去</button></form>`;
+  $('form').onsubmit=e=>{e.preventDefault();const b=$('form button');b.disabled=true;b.textContent='等一等…';setPin($('#pin').value.trim(),$('#keep').checked);start()};$('#pin').focus()}
+function start(){refresh().then(draw,e=>{const m=String(e.message||e);if(/^#PIN:/.test(m)||m==='#PIN')return login(m.slice(5));$('#top').innerHTML='';app.innerHTML='<div class="desk"><p class="err">'+esc(m.replace(/^#/,''))+'</p><button id="re">再試</button></div>';$('#re').onclick=start})}
+start();
+})();
+</script></body></html>
