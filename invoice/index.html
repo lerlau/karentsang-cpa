@@ -122,7 +122,7 @@ const split=(l,f)=>Object.keys(COS).map(c=>[c,l.filter(v=>coOf(v)===c)]).filter(
 const got=v=>v.paid?v.paid.amt:0,owe=v=>v.void?0:Math.round((total(v)-got(v))*100)/100;
 /* What this client was billed and paid before. The amount received is the starting price. */
 function history(code){const h={};if(code)live().filter(v=>v.code===code&&inCo(v)).sort((a,b)=>a.date<b.date?-1:1).forEach(v=>{const o=h[v.kind]||(h[v.kind]={});o.last=v;if(got(v))o.paid=v});return Object.entries(h).map(([k,o])=>({kind:k,...o,v:o.paid||o.last}))}
-function again(v){if(v.old){const reg=L.regular.find(r=>r.inv.code===v.code&&r.inv.kind===v.kind),it=kind(v).items,rows=structuredClone(reg?reg.inv.items:(v.kind==='acct'?it[2]:it[0]).rows),n=rows.filter(i=>typeof i.a==='number');if(n.length===1)n[0].a=got(v)||total(v);return rows}
+function again(v){if(v.old){const reg=L.regular.find(r=>r.inv.code===v.code&&r.inv.kind===v.kind),it=kind(v).items,rows=structuredClone(reg?reg.inv.items:(v.kind==='acct'?it[2]:it[0]).rows),n=rows.filter(i=>typeof i.a==='number');const out=v.out||0,sum=got(v)>out?got(v):total(v);if(n.length===1)n[0].a=Math.round((sum-out)*100)/100;return rows}
   const n=structuredClone(v),g=got(v),p=n.items.filter(i=>typeof i.a==='number');if(g&&g!==total(v)&&p.length===1)p[0].a=g;return n.items}
 function priceOf(item){const n=item.rows.findIndex(r=>typeof r.a==='number');if(n<0||!S.code)return null;const h=live().filter(v=>v.code===S.code&&v.kind===S.kind&&(v.items.some(i=>i.t===item.rows[n].t)||v.old&&v.kind==='aud'&&item===L.kinds.aud.items[0])).sort((a,b)=>a.date<b.date?1:-1),v=h.find(got)||h[0];const f=v&&again(v).find(i=>i.t===item.rows[n].t);return f?f.a:null}
 
