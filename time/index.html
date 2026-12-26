@@ -49,7 +49,7 @@ var EN={'會計':'Accounting','審計':'Audit','公司秘書':'Company secretari
 function get(k){try{return localStorage.getItem('ts-'+k)}catch(e){return mem[k]||null}}
 function set(k,v){mem[k]=v;try{v===null?localStorage.removeItem('ts-'+k):localStorage.setItem('ts-'+k,v)}catch(e){}}
 (function(){var q=location.search;if(/[?&]en\b/.test(q))set('lang','en');else if(/[?&]zh\b/.test(q))set('lang',null);
-  E=get('lang')==='en';if(E){document.documentElement.lang='en';document.title='Daily hours'}})();
+  E=get('lang')==='en';if(E){document.documentElement.lang='en';document.title='Daily hours';app.innerHTML='<p class="soft">Loading…</p>'}})();
 function hr(n){return E?n+(n===1?' hour':' hours'):n+' 小時'}
 function word(w){return!E?w:w==='其他'?'Other':EN[w]||w}
 function show1(p){return E&&p.name==='核數師'?'Karen (auditor)':p.show}
@@ -67,9 +67,11 @@ function call(fn,args,ok,bad){function no(e){
   var m=String(e&&e.message||''),i=m.indexOf('#');bad(i>=0?said(m.slice(i+1)):T('連唔到線，請再試一次。你填咗嘅嘢仲喺度。','No connection. Please try again. What you entered is still here.'))}
   if(!API){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(no);return r[fn].apply(r,args)}
   // No cookies are sent, so the Google accounts on the phone make no difference. Plain text avoids a cross-site preflight.
-  var stop=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort()},45000);
+  var stop=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort()},180000);
+  // Google can take a minute or more while the income file is recalculating. Say so instead of giving up.
+  var slow=setTimeout(function(){var b=document.getElementById('go')||document.getElementById('send')||app.querySelector('.soft');if(b)b.textContent=T('Google 有啲慢，請等等…','Google is slow, please wait…')},8000);
   fetch(API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:fn,args:args}),signal:stop?stop.signal:undefined})
-    .then(function(r){return r.json()}).then(function(r){clearTimeout(timer);r.error?no({message:r.error}):ok(r.ok)},function(){clearTimeout(timer);no()})}
+    .then(function(r){return r.json()}).then(function(r){clearTimeout(timer);clearTimeout(slow);r.error?no({message:r.error}):ok(r.ok)},function(){clearTimeout(timer);clearTimeout(slow);no()})}
 function job(){return{client:'',name:'',other:false,work:'',year:'',times:[['','']]}}
 function mins(t){var m=/^(\d\d):(\d\d)/.exec(t||'');return m?m[1]*60+ +m[2]:NaN}
 function jobHours(j){return Math.round(j.times.reduce(function(a,t){var d=mins(t[1])-mins(t[0]);return a+(d>0?d:0)},0)/60*100)/100}
