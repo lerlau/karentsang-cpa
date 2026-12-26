@@ -120,12 +120,13 @@ function sheet(v,ed){
   <table><tr><th>${fx('dh','Description')}</th><th>${fx('ah','HKD')}</th></tr>${v.items.map((i,n)=>`<tr data-n="${n}"><td class="t"><div class="${i.h?'hd':''}"${ce('t','打字 Type here')}>${esc(fill(i.t,v))}</div></td><td class="a"${''}><div${i.h?'':ce('a','金額')}>${esc(amt(i.a))}</div>${ed?'<span class="tools"><button data-t="add" aria-label="下面加一行">＋</button><button data-t="up" aria-label="上移">↑</button><button data-t="down" aria-label="下移">↓</button><button data-t="cut" aria-label="刪除">✕</button></span>':''}</td></tr>`).join('')||`<tr><td class="hint" colspan="2">${ed?'撳左邊嘅項目，就會加落呢度<br>Tap an item to add it here':''}</td></tr>`}
   ${ed?'<tr class="plus"><td colspan="2"><button data-plus="line">＋ 加一行</button><button data-plus="head">＋ 加標題</button></td></tr>':''}<tr class="tot"><td>${fx('tl','合計 Total')}</td><td class="a"><span>${money(total(v))}</span></td></tr></table>${k.box?fx('notes',NOTES,'div','notes'):''}
   ${v.bank&&L.bank[k.firm]?fx('bank','Bank account details\n'+L.bank[k.firm].join('\n'),'div','bank'):''}
-  <div class="sign">${chop?`<div class="chop" style="--x:${+v.chop.x};--y:${+v.chop.y}"><img alt="公司印" src="${esc(chop)}"></div>`:''}<p>${fx('sign','授權人簽署 Authorized signature')}</p>${fx('due','此乃即期發票 This invoice is due on presentation\n錯漏除外 E. & O. E.','p','due')}</div></div></div>`}
-const CHOP=()=>({x:40,y:4});
+  <div class="sign">${chop?`<div class="chop" style="--x:${+v.chop.x};--y:${+v.chop.y}${wide(v.kind)?';width:14.6em':''}"><img alt="公司印" src="${esc(chop)}"></div>`:''}<p>${fx('sign','授權人簽署 Authorized signature')}</p>${fx('due','此乃即期發票 This invoice is due on presentation\n錯漏除外 E. & O. E.','p','due')}</div></div></div>`}
+/* A wide chop with a signature line sits above the line, at its real size (about 5 cm). A round one sits beside it. */
+const shape={},wide=k=>shape[L.kinds[k].firm]>1.8,CHOP=k=>wide(k)?{x:33.6,y:5.4}:{x:40,y:4};
 
 /* Talking to the script */
 function call(fn,...args){busy=true;return api(fn,args).then(r=>{busy=false;return r},e=>{busy=false;throw e})}
-const refresh=async()=>{L=await call('lists')};
+const refresh=async()=>{L=await call('lists');await Promise.all(Object.entries(L.chops).map(async([f,u])=>{const i=new Image;i.src=u;await i.decode().catch(()=>0);shape[f]=i.naturalWidth/(i.naturalHeight||1)}))};
 function ask(html,yes,quiet){return new Promise(res=>{dlg.innerHTML=html+`<div class="go"><button data-x>${quiet||'返去'}</button>${yes?`<button class="main" data-y>${yes}</button>`:''}</div>`;$('[data-x]',dlg).onclick=()=>dlg.close();dlg.onclose=()=>res(dlg.returnValue==='y');dlg.returnValue='';if(yes)$('[data-y]',dlg).onclick=()=>dlg.close('y');dlg.showModal()})}
 const oops=e=>ask('<h1>未做到</h1><p>'+esc(String(e.message||e).replace(/^#/,''))+'</p>','');
 function top(){
@@ -141,7 +142,7 @@ const nextNo=(k,date,skip=0)=>{const s=L.kinds[k].series+'/'+date.slice(0,4)+'/'
 const live=()=>L.issued.filter(v=>!v.void);
 const dueIn=ym=>L.regular.filter(r=>inCo(r.inv)&&(r.every!==3||+ym.slice(5)%3===r.at%3));
 function runOf(ym){const seq={};return dueIn(ym).map(r=>{
-  const was=live().find(v=>v.reg===r.id&&v.month===ym),v={...structuredClone(r.inv),id:uid(),reg:r.id,month:ym,date:ym+'-01',chop:M&&M.chop?CHOP():null},n=seq[r.inv.kind]=(seq[r.inv.kind]||0);
+  const was=live().find(v=>v.reg===r.id&&v.month===ym),v={...structuredClone(r.inv),id:uid(),reg:r.id,month:ym,date:ym+'-01',chop:M&&M.chop?CHOP(r.inv.kind):null},n=seq[r.inv.kind]=(seq[r.inv.kind]||0);
   return{r,was,v,on:!was}})}
 function paidTag(x){if(x.was)return owe(x.was)<=0?' <span class="tag ok">已收錢</span>':' <span class="tag no">未收錢</span>';const p=live().filter(v=>v.reg===x.r.id&&v.month<M.ym).pop();return p?owe(p)<=0?` <span class="tag ok">上次收 ${money(got(p))}</span>`:` <span class="tag no">上次未收 ${money(owe(p))}</span>`:''}
 function number(){const c={};M.rows.forEach(x=>{if(!x.was){x.v.no='';if(x.on){c[x.v.kind]=(c[x.v.kind]||0);x.v.no=nextNo(x.v.kind,x.v.date,c[x.v.kind]++)}}})}
@@ -154,7 +155,7 @@ function monthView(keep){
   <section><div class="wrap">${x?sheet(x.was||x.v):''}</div>${x&&!x.was?'<p style="text-align:center"><button id="edit">改呢張發票嘅字</button> <button class="quiet" id="stop">以後唔再定期開</button></p>':''}</section></div>
   <div class="bar"><div><span class="say">${on.length?`<b>${on.length} 張</b> 共 HK$${money(sum)}${CO==='all'?`<br><small>${split(on.map(x=>x.v),total)}</small>`:' '+co(on[0].v)}`:'呢個月全部開晒'}</span>${M.rows.some(x=>x.was)?'<button id="pr">列印呢個月已開嘅</button>':''}<button class="main" id="go"${on.length?'':' disabled'}>一次過開 ${on.length} 張</button></div></div>`;
   $('#ym').onchange=e=>{M.ym=e.target.value;M.at=0;M.rows=runOf(M.ym);monthView(true)};
-  $('#chopall').onclick=()=>{M.chop=!M.chop;M.rows.forEach(x=>x.v.chop=M.chop?CHOP():null);monthView(true)};
+  $('#chopall').onclick=()=>{M.chop=!M.chop;M.rows.forEach(x=>x.v.chop=M.chop?CHOP(x.v.kind):null);monthView(true)};
   $$('.row').forEach(r=>{const i=+r.dataset.i,x=M.rows[i];$('[data-look]',r).onclick=()=>{M.at=i;monthView(true)};const c=$('[type=checkbox]',r),a=$('.amt',r);
     if(c)c.onchange=()=>{x.on=c.checked;M.at=i;monthView(true)};
     if(a)a.onchange=()=>{const n=parse(a.value);if(typeof n==='number'&&n>0)x.v.items.find(t=>typeof t.a==='number').a=n;M.at=i;monthView(true)}});
@@ -195,7 +196,7 @@ function canvas(){
   if($('#mon'))$('#mon').onchange=e=>{if(/^\d{4}-\d\d$/.test(e.target.value)){S.month=e.target.value;re()}};if($('#start'))$('#start').onchange=e=>{if(e.target.value){S.start=e.target.value;re()}};
   $$('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a,pr=k.items[a]&&priceOf(k.items[a]);snap();S.items.push(...structuredClone(a==='line'?[{t:'',a:''}]:a==='disc'?[{t:'Special discount 特別折扣',a:-500}]:k.items[a].rows).map(i=>pr!=null&&typeof i.a==='number'&&k.items[a].rows.filter(r=>typeof r.a==='number').length===1?{...i,a:pr}:i));re();
     const tr=$$('.paper tr[data-n]').pop();if(a==='line')$('[data-e=t]',tr).focus();if(innerWidth>820)tr.scrollIntoView({block:'nearest'})});
-  $('#chop').onclick=()=>{if(!L.chops[k.firm]){V='chop';return draw()}snap();S.chop=S.chop?null:CHOP();re()};$('#bank').onclick=()=>{snap();S.bank=!S.bank;re()};
+  $('#chop').onclick=()=>{if(!L.chops[k.firm]){V='chop';return draw()}snap();S.chop=S.chop?null:CHOP(S.kind);re()};$('#bank').onclick=()=>{snap();S.bank=!S.bank;re()};
   $('#clr').onclick=async()=>{if(!S.items.length&&!S.name||await ask('<h1>清空呢張發票？</h1>','清空')){snap();S=blank();re()}};
   $('#undo').onclick=()=>{const j=hist.pop();if(j){S=JSON.parse(j);re()}};
   $$('[data-h]').forEach(b=>b.onclick=async()=>{const h=past[b.dataset.h],v=h.v;if(S.items.length&&!await ask('<h1>換做上次嘅內容？</h1><p>而家發票上面嘅項目會清走。</p>','換'))return;snap();
@@ -253,7 +254,7 @@ async function clean(file){ // white paper becomes see-through, then the empty e
   const b=await createImageBitmap(file),s=Math.min(1,900/Math.max(b.width,b.height)),c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});c.width=b.width*s;c.height=b.height*s;g.drawImage(b,0,0,c.width,c.height);
   const d=g.getImageData(0,0,c.width,c.height),p=d.data,lum=[];for(let i=0;i<p.length;i+=40)lum.push(Math.min(p[i],p[i+1],p[i+2]));lum.sort((a,b)=>a-b);const paper=Math.max(120,lum[Math.floor(lum.length*.75)])*.86;
   let x0=c.width,y0=c.height,x1=0,y1=0;for(let i=0,n=0;i<p.length;i+=4,n++){const m=Math.min(p[i],p[i+1],p[i+2]),a=p[i+3]*Math.max(0,Math.min(1,(paper-m)/(paper*.45)));p[i+3]=a;if(a>90){const x=n%c.width,y=n/c.width|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
-  if(x1<=x0||y1<=y0)throw Error('blank');g.putImageData(d,0,0);const o=document.createElement('canvas'),k=Math.min(1,420/(x1-x0));o.width=(x1-x0+1)*k;o.height=(y1-y0+1)*k;o.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);return o.toDataURL('image/png')}
+  if(x1<=x0||y1<=y0)throw Error('blank');g.putImageData(d,0,0);const o=document.createElement('canvas'),tall=y1-y0,big=(x1-x0)/tall>1.8?600:420;let k=Math.min(1,big/(x1-x0));o.width=(x1-x0+1)*k;o.height=(y1-y0+1)*k;o.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);let u=o.toDataURL('image/png');while(u.length>135000){k*=.85;o.width=(x1-x0+1)*k;o.height=(y1-y0+1)*k;o.getContext('2d').drawImage(c,x0,y0,x1-x0+1,y1-y0+1,0,0,o.width,o.height);u=o.toDataURL('image/png')}return u}
 
 function login(m){$('#top').innerHTML='<header><h1>開發票</h1></header>';app.innerHTML=`<form class="panel" style="max-width:380px;margin:40px auto"><h2>密碼</h2><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" aria-label="密碼"><p class="err" role="alert">${esc(m||'')}</p><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="keep" type="checkbox" style="width:22px;min-height:22px">呢部係我自己嘅電腦，記住密碼</label><button class="main" style="width:100%">入去</button></form>`;
   $('form').onsubmit=e=>{e.preventDefault();const b=$('form button');b.disabled=true;b.textContent='等一等…';setPin($('#pin').value.trim(),$('#keep').checked);start()};$('#pin').focus()}
