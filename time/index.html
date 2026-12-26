@@ -40,15 +40,31 @@ button.link{border:0;background:none;color:var(--main);text-decoration:underline
 <script>
 (function(){
 var app=document.getElementById('app'),L=null,S=null,sending=false,mem={};
+// The English page opens from a link ending in ?en, and the phone then remembers it. Only the words differ, never what is saved.
+var E=false;
+function T(zh,en){return E?en:zh}
+function B(zh,en){return E?en:zh+' <small>'+en+'</small>'}
 var EN={'會計':'Accounting','審計':'Audit','公司秘書':'Company secretarial','其他':'Other, such as advisory'};
 // Some phones block storage inside this page. Then the PIN and name are asked for each time.
 function get(k){try{return localStorage.getItem('ts-'+k)}catch(e){return mem[k]||null}}
 function set(k,v){mem[k]=v;try{v===null?localStorage.removeItem('ts-'+k):localStorage.setItem('ts-'+k,v)}catch(e){}}
+(function(){var q=location.search;if(/[?&]en\b/.test(q))set('lang','en');else if(/[?&]zh\b/.test(q))set('lang',null);
+  E=get('lang')==='en';if(E){document.documentElement.lang='en';document.title='Daily hours'}})();
+function hr(n){return E?n+(n===1?' hour':' hours'):n+' 小時'}
+function word(w){return!E?w:w==='其他'?'Other':EN[w]||w}
+function show1(p){return E&&p.name==='核數師'?'Karen (auditor)':p.show}
+// Messages from Google arrive in Chinese.
+var SAID=[[/密碼唔啱/,'That PIN is not right. Please try again.'],[/太多次錯誤密碼/,'Too many wrong PINs. Please wait 10 minutes and try again.'],[/未設定好/,'The page is not set up yet. Please tell Leroy.'],
+  [/好多人用緊/,'The page is busy. Please press Send again.'],[/已經過咗可以更改/,'The time for changes has passed. Please ask Leroy to change it. The hours you sent before are still saved.'],[/搵唔到之前交/,'Your earlier entry could not be found. Please tell Leroy. Nothing was changed.'],
+  [/請揀你嘅名/,'Please choose your name.'],[/日期唔可以係將來/,'The date cannot be in the future.'],[/請揀日期/,'Please choose the date.'],[/重疊/,'Two of the times overlap.'],[/遲過開始/,'The end time must be later than the start time.'],[/開始同完結時間/,'Please choose the start and end times.'],
+  [/揀客戶/,'Please choose a client from the list.'],[/做咩工作/,'Please choose the kind of work.'],[/揀年度/,'Please choose the year.'],[/時數唔啱/,'Please check the admin and leave hours.'],[/最少一份/,'Please enter at least one job.'],[/24 小時/,'A day cannot have more than 24 hours.'],
+  [/最多 20/,'You can send up to 20 jobs at once.'],[/分頁|一欄/,'The Google Sheet has changed. Please tell Leroy.'],[/重新開啟/,'Please close the page, open it again and retry.'],[/儲存唔到/,'It was not saved. Please try again. If it still fails, tell Leroy.']];
+function said(m){if(!E||!/[\u3400-\u9fff]/.test(m))return m;var pin=m.indexOf('PIN:')===0?'PIN:':'';for(var i=0;i<SAID.length;i++)if(SAID[i][0].test(m))return pin+SAID[i][1];return pin+'Something went wrong. Please try again, or tell Leroy.'}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 var API='https://script.google.com/macros/s/AKfycbw-7GCXyDXsEz46YrWkQc2IOpvXyACR5lF9G5Sws_4bsSggtAPzkio6vNiVj69xgjApbQ/exec'; // filled in for the copy hosted outside Google
 function call(fn,args,ok,bad){function no(e){
-  var m=String(e&&e.message||''),i=m.indexOf('#');bad(i>=0?m.slice(i+1):'連唔到線，請再試一次。你填咗嘅嘢仲喺度。')}
+  var m=String(e&&e.message||''),i=m.indexOf('#');bad(i>=0?said(m.slice(i+1)):T('連唔到線，請再試一次。你填咗嘅嘢仲喺度。','No connection. Please try again. What you entered is still here.'))}
   if(!API){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(no);return r[fn].apply(r,args)}
   // No cookies are sent, so the Google accounts on the phone make no difference. Plain text avoids a cross-site preflight.
   var stop=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(stop)stop.abort()},45000);
@@ -62,7 +78,7 @@ function fresh(){return{id:uid(),replaces:'',date:L.today,name:S?S.name:(get('na
 function num(v){v=String(v).replace(/[^\d.]/g,'');return v===''?0:Number(v)||0}
 function total(){return Math.round((S.jobs.reduce(function(a,j){return a+jobHours(j)},0)+num(S.admin)+num(S.leave))*100)/100}
 function shift(d,n){var x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
-function nice(d){var x=new Date(d+'T00:00:00Z');return (x.getUTCMonth()+1)+'月'+x.getUTCDate()+'日（'+'日一二三四五六'[x.getUTCDay()]+'）'}
+function nice(d){var x=new Date(d+'T00:00:00Z');if(E)return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' '+x.getUTCDate()+' '+'JanFebMarAprMayJunJulAugSepOctNovDec'.substr(x.getUTCMonth()*3,3);return (x.getUTCMonth()+1)+'月'+x.getUTCDate()+'日（'+'日一二三四五六'[x.getUTCDay()]+'）'}
 
 /* Search: any part of the name, words in any order, spaces and punctuation ignored, or the client code. */
 function flat(t){return t.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]/g,'')}
@@ -77,34 +93,34 @@ function search(q){
 function recents(){var r=[];try{r=JSON.parse(get('recent')||'[]')}catch(e){}return r.map(function(k){return L.clients.filter(function(c){return c[0]===k})[0]}).filter(Boolean)}
 
 function pinPage(msg){
-  app.innerHTML='<h1>每日工時</h1><div class="card"><label for="pin">公司密碼 <small>Office PIN</small></label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" role="alert">'+esc(msg||'')+'</p><button class="main" id="go" style="margin-top:14px">開始</button></div>';
+  app.innerHTML='<h1>'+T('每日工時','Daily hours')+'</h1><div class="card"><label for="pin">'+B('公司密碼','Office PIN')+'</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="12"><p class="err" role="alert">'+esc(msg||'')+'</p><button class="main" id="go" style="margin-top:14px">'+T('開始','Start')+'</button></div>';
   var p=document.getElementById('pin'),b=document.getElementById('go');
-  b.onclick=function(){if(!p.value.trim())return p.focus();b.disabled=true;b.textContent='檢查緊…';load(p.value.trim())};
+  b.onclick=function(){if(!p.value.trim())return p.focus();b.disabled=true;b.textContent=T('檢查緊…','Checking…');load(p.value.trim())};
   p.onkeydown=function(e){if(e.key==='Enter')b.click()}}
 function load(pin){call('getLists',[pin],function(r){L=r;set('pin',pin);S=fresh();
     try{var d=JSON.parse(get('draft')||'null');if(d&&d.v===2&&d.day===L.today)S=d.s}catch(e){}
     if(!L.staff.some(function(p){return p.name===S.name}))S.name='';form()},
   function(m){if(m.indexOf('PIN:')===0){set('pin',null);pinPage(m.slice(4))}else{pinPage(m)}})}
 function keep(){set('draft',JSON.stringify({day:L.today,v:2,s:S}));bar()}
-function bar(){var t=document.getElementById('tot');if(t)t.textContent=total()+' 小時'}
+function bar(){var t=document.getElementById('tot');if(t)t.textContent=hr(total())}
 
 function press(on,attr,main,sub){return'<button type="button" '+attr+' aria-pressed="'+!!on+'">'+esc(main)+(sub?'<small>'+esc(sub)+'</small>':'')+'</button>'}
 function years(){var y=+L.today.slice(0,4);return[y,y-1,y-2]}
-function timeRow(t,k,n){return'<div class="time"><label><small>由 From</small><input type="time" data-t="'+k+',0" value="'+esc(t[0])+'"></label><label><small>至 To</small><input type="time" data-t="'+k+',1" value="'+esc(t[1])+'"></label>'+(n>1?'<button type="button" class="link" data-cut="'+k+'" aria-label="刪除呢段時間">✕</button>':'')+'</div>'}
-function card(j,i){var ys=years(),old=j.year&&ys.indexOf(+j.year)<0,more='<option value="">其他</option>';
+function timeRow(t,k,n){return'<div class="time"><label><small>'+T('由 From','From')+'</small><input type="time" data-t="'+k+',0" value="'+esc(t[0])+'"></label><label><small>'+T('至 To','To')+'</small><input type="time" data-t="'+k+',1" value="'+esc(t[1])+'"></label>'+(n>1?'<button type="button" class="link" data-cut="'+k+'" aria-label="'+T('刪除呢段時間','Remove this time')+'">✕</button>':'')+'</div>'}
+function card(j,i){var ys=years(),old=j.year&&ys.indexOf(+j.year)<0,more='<option value="">'+T('其他','More')+'</option>';
   for(var y=ys[0]+1;y>=2012;y--)if(ys.indexOf(y)<0)more+='<option'+(+j.year===y?' selected':'')+'>'+y+'</option>';
-  return'<section class="card" data-i="'+i+'"><div class="top"><h2>工作 '+(i+1)+'</h2>'+(S.jobs.length>1?'<button type="button" class="link" data-del>刪除</button>':'')+'</div>'+
-  '<div data-f="client"><label for="c'+i+'">客戶 <small>Client</small></label>'+(j.client?'<div class="chosen"><span><b>'+esc(j.name)+'</b><br><small>'+(j.other?'唔喺名單':esc(j.client))+'</small></span><button type="button" class="link" data-re>更改</button></div>':
-    '<input id="c'+i+'" data-q autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="打部分名，例如 luk" role="combobox" aria-expanded="false" aria-controls="l'+i+'"><div class="list" id="l'+i+'" role="listbox" hidden></div>')+'<p class="err" role="alert"></p></div>'+
-  '<div data-f="work"><div class="lab">做咩 <small>Work</small></div><div class="pick w">'+L.works.map(function(w){return press(j.work===w,'data-w="'+esc(w)+'"',w,EN[w])}).join('')+'</div><p class="err" role="alert"></p></div>'+
-  '<div data-f="year"><div class="lab">邊年嘅數 <small>Year of the accounts, not today</small></div><div class="pick y">'+ys.map(function(y){return press(+j.year===y,'data-y="'+y+'"',y)}).join('')+'<select data-more aria-label="其他年度" style="min-height:46px;padding:6px'+(old?';border-color:var(--main);background:var(--pale)':'')+'">'+more+'</select></div><p class="err" role="alert"></p></div>'+
-  '<div data-f="hours"><div class="lab">時間 <small>Time</small> <b class="sum"></b></div>'+j.times.map(function(t,k){return timeRow(t,k,j.times.length)}).join('')+'<button type="button" class="link" data-more-time>＋ 同一份工作，另一段時間</button><p class="err" role="alert"></p></div></section>'}
+  return'<section class="card" data-i="'+i+'"><div class="top"><h2>'+T('工作 ','Job ')+''+(i+1)+'</h2>'+(S.jobs.length>1?'<button type="button" class="link" data-del>'+T('刪除','Remove')+'</button>':'')+'</div>'+
+  '<div data-f="client"><label for="c'+i+'">'+B('客戶','Client')+'</label>'+(j.client?'<div class="chosen"><span><b>'+esc(j.name)+'</b><br><small>'+(j.other?T('唔喺名單','Not on the list'):esc(j.client))+'</small></span><button type="button" class="link" data-re>'+T('更改','Change')+'</button></div>':
+    '<input id="c'+i+'" data-q autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="'+T('打部分名，例如 luk','Type part of the name, such as luk')+'" role="combobox" aria-expanded="false" aria-controls="l'+i+'"><div class="list" id="l'+i+'" role="listbox" hidden></div>')+'<p class="err" role="alert"></p></div>'+
+  '<div data-f="work"><div class="lab">'+B('做咩','Work')+'</div><div class="pick w">'+L.works.map(function(w){return press(j.work===w,'data-w="'+esc(w)+'"',word(w),E?'':EN[w])}).join('')+'</div><p class="err" role="alert"></p></div>'+
+  '<div data-f="year"><div class="lab">'+B('邊年嘅數','Year of the accounts, not today')+'</div><div class="pick y">'+ys.map(function(y){return press(+j.year===y,'data-y="'+y+'"',y)}).join('')+'<select data-more aria-label="'+T('其他年度','Other year')+'" style="min-height:46px;padding:6px'+(old?';border-color:var(--main);background:var(--pale)':'')+'">'+more+'</select></div><p class="err" role="alert"></p></div>'+
+  '<div data-f="hours"><div class="lab">'+B('時間','Time')+' <b class="sum"></b></div>'+j.times.map(function(t,k){return timeRow(t,k,j.times.length)}).join('')+'<button type="button" class="link" data-more-time>'+T('＋ 同一份工作，另一段時間','+ Another time for the same job')+'</button><p class="err" role="alert"></p></div></section>'}
 function form(){
-  app.innerHTML='<h1>'+(S.replaces?'更改工時':'每日工時')+'</h1><section class="card"><div data-f="name"><label for="nm">你嘅名 <small>Name</small></label><select id="nm"><option value="">請揀</option>'+L.staff.map(function(p){return'<option value="'+esc(p.name)+'"'+(p.name===S.name?' selected':'')+'>'+esc(p.show)+'</option>'}).join('')+'</select><p class="err" role="alert"></p></div>'+
-  '<div data-f="date"><label for="dt">日期 <small>Date</small></label><div class="pick" style="margin-bottom:8px">'+press(S.date===L.today,'data-d="0"','今日',nice(L.today))+press(S.date===shift(L.today,-1),'data-d="-1"','尋日',nice(shift(L.today,-1)))+'</div><input id="dt" type="date" max="'+L.today+'" value="'+esc(S.date)+'"><p class="err" role="alert"></p></div></section>'+
-  '<div id="jobs">'+S.jobs.map(card).join('')+'</div><button type="button" id="add">＋ 加多份工作</button>'+
-  '<section class="card"><div class="two"><div><label for="ad" style="margin-top:0">行政 <small>Admin hours</small></label><input id="ad" inputmode="decimal" autocomplete="off" placeholder="0" value="'+esc(S.admin)+'"></div><div><label for="lv" style="margin-top:0">假期 <small>Leave hours</small></label><input id="lv" inputmode="decimal" autocomplete="off" placeholder="0" value="'+esc(S.leave)+'"></div></div><label for="nt">備註 <small>Note, if needed</small></label><textarea id="nt" maxlength="500">'+esc(S.note)+'</textarea></section>'+
-  '<div class="bar"><div><span><small>總共</small><b id="tot"></b></span><button class="main" id="send">'+(S.replaces?'儲存更改':'交工時')+'</button></div><div style="display:block"><p class="err" id="ferr" role="alert"></p></div></div>';
+  app.innerHTML='<h1>'+(S.replaces?T('更改工時','Change hours'):T('每日工時','Daily hours'))+'</h1><section class="card"><div data-f="name"><label for="nm">'+B('你嘅名','Name')+'</label><select id="nm"><option value="">'+T('請揀','Choose')+'</option>'+L.staff.map(function(p){return'<option value="'+esc(p.name)+'"'+(p.name===S.name?' selected':'')+'>'+esc(show1(p))+'</option>'}).join('')+'</select><p class="err" role="alert"></p></div>'+
+  '<div data-f="date"><label for="dt">'+B('日期','Date')+'</label><div class="pick" style="margin-bottom:8px">'+press(S.date===L.today,'data-d="0"',T('今日','Today'),nice(L.today))+press(S.date===shift(L.today,-1),'data-d="-1"',T('尋日','Yesterday'),nice(shift(L.today,-1)))+'</div><input id="dt" type="date" max="'+L.today+'" value="'+esc(S.date)+'"><p class="err" role="alert"></p></div></section>'+
+  '<div id="jobs">'+S.jobs.map(card).join('')+'</div><button type="button" id="add">'+T('＋ 加多份工作','+ Add another job')+'</button>'+
+  '<section class="card"><div class="two"><div><label for="ad" style="margin-top:0">'+B('行政','Admin hours')+'</label><input id="ad" inputmode="decimal" autocomplete="off" placeholder="0" value="'+esc(S.admin)+'"></div><div><label for="lv" style="margin-top:0">'+B('假期','Leave hours')+'</label><input id="lv" inputmode="decimal" autocomplete="off" placeholder="0" value="'+esc(S.leave)+'"></div></div><label for="nt">'+B('備註','Note, if needed')+'</label><textarea id="nt" maxlength="500">'+esc(S.note)+'</textarea></section>'+
+  '<div class="bar"><div><span><small>'+T('總共','Total')+'</small><b id="tot"></b></span><button class="main" id="send">'+(S.replaces?T('儲存更改','Save changes'):T('交工時','Send hours'))+'</button></div><div style="display:block"><p class="err" id="ferr" role="alert"></p></div></div>';
   bar();
   var $=function(i){return document.getElementById(i)};
   $('nm').onchange=function(){S.name=this.value;set('name',S.name);clear(this);keep()};
@@ -126,7 +142,7 @@ function wire(i){
   var more=c.querySelector('[data-more]');
   function year(v){j.year=v;c.querySelectorAll('[data-y]').forEach(function(o){o.setAttribute('aria-pressed',o.dataset.y===String(v))});var m=v&&!c.querySelector('[data-y="'+v+'"]');more.value=m?v:'';more.style.borderColor=m?'var(--main)':'';more.style.background=m?'var(--pale)':'';clear(more);keep()}
   c.querySelectorAll('[data-y]').forEach(function(b){b.onclick=function(){year(b.dataset.y)}});more.onchange=function(){year(more.value)};
-  function sum(){var h=jobHours(j);c.querySelector('.sum').textContent=h?h+' 小時':''}sum();
+  function sum(){var h=jobHours(j);c.querySelector('.sum').textContent=h?hr(h):''}sum();
   c.querySelectorAll('[data-t]').forEach(function(b){b.oninput=b.onchange=function(){var p=b.dataset.t.split(',');j.times[p[0]][p[1]]=b.value.slice(0,5);sum();clear(b);keep()}});
   c.querySelectorAll('[data-cut]').forEach(function(b){b.onclick=function(){j.times.splice(+b.dataset.cut,1);keep();one(i)}});
   c.querySelector('[data-more-time]').onclick=function(){j.times.push(['','']);keep();one(i)};
@@ -135,10 +151,10 @@ function wire(i){
   function choose(o){j.client=o[0];j.name=o[1];j.other=!!o[2];keep();one(i)}
   function show(){var t=q.value.trim(),h2='';hits=t?search(t):recents();on=-1;var many=hits.length-8;hits=hits.slice(0,8);
     if(!t&&!hits.length){box.hidden=true;q.setAttribute('aria-expanded','false');return}
-    if(!t)h2='<p class="soft">最近用過</p>';
+    if(!t)h2='<p class="soft">'+T('最近用過','Used recently')+'</p>';
     h2+=hits.map(function(o,k){return'<button type="button" role="option" data-k="'+k+'"><b>'+esc(o[1])+'</b><br><small>'+esc(o[0])+'</small></button>'}).join('');
-    if(many>0)h2+='<p class="soft">仲有 '+many+' 個，打多幾個字</p>';
-    if(t&&!hits.length)h2+='<p class="soft">名單搵唔到「'+esc(t)+'」</p>'+(t.length>2?'<button type="button" data-other>照用呢個名<br><small>Leroy 會補返客戶編號</small></button>':'');
+    if(many>0)h2+='<p class="soft">'+T('仲有 '+many+' 個，打多幾個字',many+' more. Type a few more letters.')+'</p>';
+    if(t&&!hits.length)h2+='<p class="soft">'+T('名單搵唔到「'+esc(t)+'」','No client found for "'+esc(t)+'"')+'</p>'+(t.length>2?'<button type="button" data-other>'+T('照用呢個名','Use this name anyway')+'<br><small>'+T('Leroy 會補返客戶編號','Leroy will add the client code')+'</small></button>':'');
     box.innerHTML=h2;box.hidden=false;q.setAttribute('aria-expanded','true');
     // pointerdown keeps the keyboard from closing the list before the tap lands
     box.querySelectorAll('button').forEach(function(b){b.onpointerdown=function(e){e.preventDefault()};b.onclick=function(){b.dataset.k!=null?choose(hits[+b.dataset.k]):choose([t.slice(0,80),t.slice(0,80),true])}})}
@@ -150,32 +166,32 @@ function wire(i){
 
 function check(){
   var first=null,used=[];function bad(root,f,m){var b=root.querySelector('[data-f="'+f+'"]');b.classList.add('miss');b.querySelector('.err').textContent=m;first=first||b}
-  if(!S.name)bad(app,'name','請揀你嘅名');if(!S.date||S.date>L.today)bad(app,'date','請揀今日或之前嘅日期');
+  if(!S.name)bad(app,'name',T('請揀你嘅名','Please choose your name'));if(!S.date||S.date>L.today)bad(app,'date',T('請揀今日或之前嘅日期','Please choose today or an earlier date'));
   var blank=function(j){return!j.client&&!j.work&&!j.year&&!j.times.some(function(t){return t[1]})},rest=num(S.admin)||num(S.leave);
   S.jobs.forEach(function(j,i){
     var q=app.querySelector('[data-i="'+i+'"] [data-q]');
     if(blank(j)&&!(q&&q.value.trim())&&(rest||S.jobs.some(function(o){return!blank(o)})))return;
     var c=app.querySelector('[data-i="'+i+'"]');
-    if(!j.client)bad(c,'client','請喺名單撳一下客戶');if(!j.work)bad(c,'work','請揀做咩工作');if(!j.year)bad(c,'year','請揀年度');
-    var m='';j.times.forEach(function(t){var a=mins(t[0]),b=mins(t[1]);if(isNaN(a)||isNaN(b))m=m||'請揀開始同完結時間';else if(b<=a)m=m||'完結時間要遲過開始時間';
-      else{if(used.some(function(u){return a<u[1]&&u[0]<b}))m=m||'呢段時間同另一段重疊咗';used.push([a,b])}});if(m)bad(c,'hours',m)});
-  if(first){first.scrollIntoView({block:'center',behavior:'smooth'});document.getElementById('ferr').textContent='仲有嘢未填，請睇紅色位置。';return false}
-  if(total()>24){document.getElementById('ferr').textContent='一日唔可以多過 24 小時。';return false}
+    if(!j.client)bad(c,'client',T('請喺名單撳一下客戶','Please tap a client in the list'));if(!j.work)bad(c,'work',T('請揀做咩工作','Please choose the kind of work'));if(!j.year)bad(c,'year',T('請揀年度','Please choose the year'));
+    var m='';j.times.forEach(function(t){var a=mins(t[0]),b=mins(t[1]);if(isNaN(a)||isNaN(b))m=m||T('請揀開始同完結時間','Please choose the start and end times');else if(b<=a)m=m||T('完結時間要遲過開始時間','The end time must be later than the start time');
+      else{if(used.some(function(u){return a<u[1]&&u[0]<b}))m=m||T('呢段時間同另一段重疊咗','This time overlaps another one');used.push([a,b])}});if(m)bad(c,'hours',m)});
+  if(first){first.scrollIntoView({block:'center',behavior:'smooth'});document.getElementById('ferr').textContent=T('仲有嘢未填，請睇紅色位置。','Something is missing. Please check the parts in red.');return false}
+  if(total()>24){document.getElementById('ferr').textContent=T('一日唔可以多過 24 小時。','A day cannot have more than 24 hours.');return false}
   return true}
 function send(){
-  if(sending||!check())return;sending=true;var b=document.getElementById('send'),was=b.textContent;b.disabled=true;b.textContent='儲存緊…';
+  if(sending||!check())return;sending=true;var b=document.getElementById('send'),was=b.textContent;b.disabled=true;b.textContent=T('儲存緊…','Saving…');
   var jobs=S.jobs.filter(function(j){return j.client}),e={id:S.id,replaces:S.replaces,name:S.name,date:S.date,admin:num(S.admin),leave:num(S.leave),note:S.note,
     jobs:jobs.map(function(j){return{client:j.client,other:j.other,work:j.work,year:+j.year,times:j.times}})};
   call('saveDay',[get('pin'),e],function(r){sending=false;set('draft',null);
       var rec=jobs.filter(function(j){return!j.other}).map(function(j){return j.client}).concat(recents().map(function(c){return c[0]}));
       set('recent',JSON.stringify(rec.filter(function(k,i){return rec.indexOf(k)===i}).slice(0,6)));S.jobs=jobs.length?jobs:[job()];done(r)},
-    function(m){sending=false;if(m.indexOf('PIN:')===0){keep();set('pin',null);return pinPage('密碼已經改咗，請輸入新密碼。你填咗嘅嘢仲喺度。')}
+    function(m){sending=false;if(m.indexOf('PIN:')===0){keep();set('pin',null);return pinPage(T('密碼已經改咗，請輸入新密碼。你填咗嘅嘢仲喺度。','The PIN has changed. Please enter the new one. What you entered is still here.'))}
       b.disabled=false;b.textContent=was;document.getElementById('ferr').textContent=m})}
 function done(r){var sent=S,at=Date.now(),who=L.staff.filter(function(p){return p.name===S.name})[0];
-  app.innerHTML='<div class="card done"><h1>已收到 ✓</h1><p><b>'+esc(who?who.show:S.name)+'</b>，'+nice(S.date)+'，總共 <b>'+r.total+' 小時</b></p><ul>'+S.jobs.filter(function(j){return j.client}).map(function(j){return'<li><b>'+esc(j.name)+'</b><br>'+esc(j.work)+' '+j.year+'，'+j.times.map(function(t){return t.join('–')}).join('、')+'（'+jobHours(j)+' 小時）</li>'}).join('')+(num(S.admin)?'<li>行政，'+num(S.admin)+' 小時</li>':'')+(num(S.leave)?'<li>假期，'+num(S.leave)+' 小時</li>':'')+'</ul><button class="main" id="again">填另一日，或者加多啲</button><button id="fix">填錯咗，更改</button><p class="soft">'+r.changeMinutes+' 分鐘內可以更改。之後請通知 Leroy。</p></div>';
+  app.innerHTML='<div class="card done"><h1>'+T('已收到 ✓','Received ✓')+'</h1><p><b>'+esc(who?show1(who):S.name)+'</b>'+T('，',', ')+nice(S.date)+T('，總共 ',', total ')+'<b>'+hr(r.total)+'</b></p><ul>'+S.jobs.filter(function(j){return j.client}).map(function(j){return'<li><b>'+esc(j.name)+'</b><br>'+esc(word(j.work))+' '+j.year+T('，',', ')+j.times.map(function(t){return t.join('–')}).join(T('、',', '))+T('（',' (')+hr(jobHours(j))+T('）',')')+'</li>'}).join('')+(num(S.admin)?'<li>'+T('行政，','Admin, ')+hr(num(S.admin))+'</li>':'')+(num(S.leave)?'<li>'+T('假期，','Leave, ')+hr(num(S.leave))+'</li>':'')+'</ul><button class="main" id="again">'+T('填另一日，或者加多啲','Enter another day, or add more')+'</button><button id="fix">'+T('填錯咗，更改','I made a mistake, change it')+'</button><p class="soft">'+T(r.changeMinutes+' 分鐘內可以更改。之後請通知 Leroy。','You can change this for '+r.changeMinutes+' minutes. After that, please tell Leroy.')+'</p></div>';
   window.scrollTo(0,0);
   document.getElementById('again').onclick=function(){S=fresh();form();window.scrollTo(0,0)};
-  document.getElementById('fix').onclick=function(){if(Date.now()-at>r.changeMinutes*60000){this.disabled=true;this.textContent='已經過咗更改時間';return}S=sent;S.replaces=r.id;S.id=uid();form();window.scrollTo(0,0)}}
+  document.getElementById('fix').onclick=function(){if(Date.now()-at>r.changeMinutes*60000){this.disabled=true;this.textContent=T('已經過咗更改時間','The time for changes has passed');return}S=sent;S.replaces=r.id;S.id=uid();form();window.scrollTo(0,0)}}
 var p=get('pin');p?load(p):pinPage()
 })();
 </script></body></html>
