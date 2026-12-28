@@ -46,7 +46,7 @@ var E=false;
 function T(zh,en){return E?en:zh}
 function B(zh,en){return E?en:zh+' <small>'+en+'</small>'}
 var EN={'會計':'Accounting','審計':'Audit','公司秘書':'Company secretarial','其他':'Other, such as advisory'};
-// Some phones block storage inside this page. Then the PIN and name are asked for each time.
+// Some phones block storage inside this page. Then the name and passcode are asked for each time.
 function get(k){try{return localStorage.getItem('ts-'+k)}catch(e){return mem[k]||null}}
 function set(k,v){mem[k]=v;try{v===null?localStorage.removeItem('ts-'+k):localStorage.setItem('ts-'+k,v)}catch(e){}}
 (function(){var q=location.search;if(/[?&]en\b/.test(q))set('lang','en');else if(/[?&]zh\b/.test(q))set('lang',null);
@@ -55,13 +55,13 @@ function hr(n){return E?n+(n===1?' hour':' hours'):n+' 小時'}
 function word(w){return!E?w:w==='其他'?'Other':EN[w]||w}
 function show1(p){return E&&p.name==='核數師'?'Karen (auditor)':p.show}
 // Messages from Google arrive in Chinese.
-var SAID=[[/公司密碼唔啱/,'The office PIN is not right. Please try again.'],[/太多次錯誤密碼/,'Too many wrong tries. Please wait 15 minutes and try again.'],[/名或者密碼/,'That name or password is not right. Please try again.'],[/未設定密碼/,'You have not set a password yet. Please press "First time".'],[/搵唔到呢個名/,'That name was not found. Please try again.'],[/已經有密碼/,'This name already has a password. Please log in. If you forgot it, please tell Leroy.'],[/而家嘅密碼/,'Your current password is not right. Please try again.'],[/6 個字/,'The password needs at least 6 letters or numbers.'],[/太易估/,'That password is too easy to guess, or is the same as the office PIN. Please choose another one.'],[/再登入/,'Please log in again.'],
+var SAID=[[/太多次錯誤密碼/,'Too many wrong tries. Please wait 15 minutes and try again.'],[/錯咗太多次/,'Too many wrong tries. Please ask Leroy for a new passcode.'],[/名或者密碼/,'That name or passcode is not right. Please try again.'],[/而家嘅密碼/,'Your current passcode is not right. Please try again.'],[/6 個數字/,'The passcode must be 6 digits.'],[/太易估/,'That passcode is too easy to guess. Please choose another one.'],[/再登入/,'Please log in again.'],
   [/未設定好/,'The page is not set up yet. Please tell Leroy.'],
   [/好多人用緊/,'The page is busy. Please press Send again.'],[/已經過咗可以更改/,'The time for changes has passed. Please change it in My records. The hours you sent before are still saved.'],[/啱啱改過/,'This day has just been changed. Please look at it again in My records.'],[/搵唔到之前交/,'Your earlier entry could not be found. Please tell Leroy. Nothing was changed.'],
   [/請揀你嘅名/,'Please choose your name.'],[/日期唔可以係將來/,'The date cannot be in the future.'],[/請揀日期/,'Please choose the date.'],[/重疊/,'Two of the times overlap.'],[/遲過開始/,'The end time must be later than the start time.'],[/開始同完結時間/,'Please choose the start and end times.'],
   [/揀客戶/,'Please choose a client from the list.'],[/做咩工作/,'Please choose the kind of work.'],[/揀年度/,'Please choose the year.'],[/時數唔啱/,'Please check the admin and leave hours.'],[/最少一份/,'Please enter at least one job.'],[/24 小時/,'A day cannot have more than 24 hours.'],
   [/最多 20/,'You can send up to 20 jobs at once.'],[/分頁|一欄/,'The Google Sheet has changed. Please tell Leroy.'],[/重新開啟/,'Please close the page, open it again and retry.'],[/儲存唔到/,'It was not saved. Please try again. If it still fails, tell Leroy.']];
-function said(m){if(!E||!/[\u3400-\u9fff]/.test(m))return m;var pin=(/^(AUTH|NEW):/.exec(m)||[''])[0];for(var i=0;i<SAID.length;i++)if(SAID[i][0].test(m))return pin+SAID[i][1];return pin+'Something went wrong. Please try again, or tell Leroy.'}
+function said(m){if(!E||!/[\u3400-\u9fff]/.test(m))return m;var pin=(/^(AUTH):/.exec(m)||[''])[0];for(var i=0;i<SAID.length;i++)if(SAID[i][0].test(m))return pin+SAID[i][1];return pin+'Something went wrong. Please try again, or tell Leroy.'}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 var API='https://script.google.com/macros/s/AKfycbw-7GCXyDXsEz46YrWkQc2IOpvXyACR5lF9G5Sws_4bsSggtAPzkio6vNiVj69xgjApbQ/exec'; // filled in for the copy hosted outside Google
@@ -108,23 +108,18 @@ function gate(title,fields,button,links,msg,go){
     e.textContent='';b.disabled=true;b.textContent=T('檢查緊…','Checking…');go(function(m){b.disabled=false;b.textContent=button;e.textContent=m})};
   window.scrollTo(0,0)}
 function v(id){return document.getElementById(id).value}
+var SIX='inputmode="numeric" maxlength="6" pattern="[0-9]*"';
 function loginPage(msg){
-  gate(T('每日工時','Daily hours'),field('who',B('你嘅名','Name'),'text','username','value="'+esc(get('who')||'')+'" placeholder="'+T('例如 Kenyon','For example Kenyon')+'"')+field('pw',B('你嘅密碼','Your password'),'password','current-password'),
-    T('登入','Log in'),'<button type="button" class="link" id="first">'+T('第一次用？設定你嘅密碼','First time? Set your password')+'</button><p class="soft">'+T('唔記得密碼，請通知 Leroy。','Forgot your password? Please tell Leroy.')+'</p>',msg,
-    function(no){var n=v('who').trim();call('login',[n,v('pw')],function(r){set('who',n);enter(r)},function(m){if(m.indexOf('NEW:')===0){set('who',n);return firstPage(T('你未設定密碼，請喺度設定。','You have not set a password yet. Please set one here.'))}no(m)})});
-  document.getElementById('first').onclick=function(){var n=v('who').trim();if(n)set('who',n);firstPage()}}
-function firstPage(msg){
-  gate(T('第一次用','First time'),field('who',B('你嘅名','Name'),'text','username','value="'+esc(get('who')||'')+'"')+field('pin',B('公司密碼','Office PIN, from Leroy'),'text','off','inputmode="numeric"')+field('pw',B('揀一個你自己嘅密碼','Choose your own password'),'password','new-password')+field('pw2',B('再打一次','Type it again'),'password','new-password')+'<p class="soft">'+T('6 個字或以上。唔好話俾同事知。','At least 6 letters or numbers. Please keep it to yourself.')+'</p>',
-    T('設定密碼','Set password'),'<button type="button" class="link" id="back">'+T('返去登入','Back to login')+'</button>',msg,
-    function(no){if(v('pw')!==v('pw2'))return no(T('兩次密碼唔一樣','The two passwords are different'));var n=v('who').trim();call('firstTime',[n,v('pin').trim(),v('pw')],function(r){set('who',n);enter(r)},no)});
-  document.getElementById('back').onclick=function(){loginPage()}}
+  gate(T('每日工時','Daily hours'),field('who',B('你嘅名','Name'),'text','username','value="'+esc(get('who')||'')+'" placeholder="'+T('例如 Kenyon','For example Kenyon')+'"')+field('pw',B('你嘅 6 位數字密碼','Your 6-digit passcode'),'password','current-password',SIX),
+    T('登入','Log in'),'<p class="soft">'+T('唔記得密碼，請通知 Leroy。','Forgot your passcode? Please tell Leroy.')+'</p>',msg,
+    function(no){var n=v('who').trim();call('login',[n,v('pw')],function(r){set('who',n);enter(r)},no)})}
 function changePage(){
-  gate(T('更改密碼','Change password'),field('pw0',B('而家嘅密碼','Current password'),'password','current-password')+field('pw',B('新密碼','New password'),'password','new-password')+field('pw2',B('再打一次','Type it again'),'password','new-password'),
+  gate(T('更改密碼','Change passcode'),field('pw0',B('而家嘅密碼','Current passcode'),'password','current-password',SIX)+field('pw',B('新密碼，6 個數字','New passcode, 6 digits'),'password','new-password',SIX)+field('pw2',B('再打一次','Type it again'),'password','new-password',SIX),
     T('儲存','Save'),'<button type="button" class="link" id="back">'+T('返回','Back')+'</button>','',
-    function(no){if(v('pw')!==v('pw2'))return no(T('兩次密碼唔一樣','The two passwords are different'));call('newPassword',[get('token'),v('pw0'),v('pw')],function(r){set('token',r.token);records(null,T('密碼已經改咗 ✓','Password changed ✓'))},function(m){again(m)||no(m)})});
+    function(no){if(v('pw')!==v('pw2'))return no(T('兩次密碼唔一樣','The two passcodes are different'));call('newPassword',[get('token'),v('pw0'),v('pw')],function(r){set('token',r.token);records(null,T('密碼已經改咗 ✓','Passcode changed ✓'))},function(m){again(m)||no(m)})});
   document.getElementById('back').onclick=function(){records()}}
 function again(m){if(m.indexOf('AUTH:')!==0)return false;set('token',null);loginPage(m.slice(5));return true}
-function enter(r){L=r;set('pin',null);if(r.token)set('token',r.token);S=fresh();
+function enter(r){L=r;if(r.token)set('token',r.token);S=fresh();
   try{var d=JSON.parse(get(mine('draft'))||'null');if(d&&d.v===3&&d.day===L.today)S=d.s}catch(e){}
   form()}
 function load(){call('openAgain',[get('token')],enter,function(m){again(m)||(app.innerHTML='<h1>'+T('每日工時','Daily hours')+'</h1><div class="card"><p>'+esc(m)+'</p><button class="main" id="go">'+T('再試','Try again')+'</button></div>',document.getElementById('go').onclick=function(){this.disabled=true;load()})})}
@@ -138,7 +133,7 @@ var looking='';
 function records(m,note){
   m=m||L.today.slice(0,7);looking=m;var now=L.today.slice(0,7);
   function page(body){app.innerHTML=tabs(2)+(note?'<p class="ok" role="status">'+note+'</p>':'')+'<div class="month"><button type="button" id="prev" aria-label="'+T('上個月','Month before')+'">‹</button><h1>'+monthName(m)+'</h1><button type="button" id="next" aria-label="'+T('下個月','Month after')+'"'+(m>=now?' disabled':'')+'>›</button></div>'+body+
-      '<p class="soft">'+T('更改之後，Leroy 會睇到原本同更改後嘅記錄。','When you correct a day, Leroy can see what it was before and after.')+'</p><button type="button" class="link" id="chg">'+T('更改密碼','Change password')+'</button><button type="button" class="link" id="out">'+T('登出','Log out')+'</button>';
+      '<p class="soft">'+T('更改之後，Leroy 會睇到原本同更改後嘅記錄。','When you correct a day, Leroy can see what it was before and after.')+'</p><button type="button" class="link" id="chg">'+T('更改密碼','Change passcode')+'</button><button type="button" class="link" id="out">'+T('登出','Log out')+'</button>';
     tabsOn();document.getElementById('prev').onclick=function(){records(moveMonth(m,-1))};document.getElementById('next').onclick=function(){records(moveMonth(m,1))};
     document.getElementById('chg').onclick=changePage;document.getElementById('out').onclick=function(){set('token',null);set(mine('draft'),null);L=S=null;loginPage()}}
   page('<p class="soft">'+T('載入中…','Loading…')+'</p>');window.scrollTo(0,0);
