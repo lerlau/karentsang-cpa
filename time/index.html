@@ -67,8 +67,6 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 var API='https://script.google.com/macros/s/AKfycbw-7GCXyDXsEz46YrWkQc2IOpvXyACR5lF9G5Sws_4bsSggtAPzkio6vNiVj69xgjApbQ/exec'; // filled in for the copy hosted outside Google
 function call(fn,args,ok,bad){function no(e){
   var m=String(e&&e.message||''),i=m.indexOf('#');
-  // Until the new script is deployed in Google, the old one does not know these actions: use the earlier page meanwhile.
-  if(API&&m.indexOf('#請重新開啟網頁再試')===0){location.replace('old/');return}
   bad(i>=0?said(m.slice(i+1)):T('連唔到線，請再試一次。你填咗嘅嘢仲喺度。','No connection. Please try again. What you entered is still here.'))}
   if(!API){var r=google.script.run.withSuccessHandler(ok).withFailureHandler(no);return r[fn].apply(r,args)}
   // No cookies are sent, so the Google accounts on the phone make no difference. Plain text avoids a cross-site preflight.
@@ -259,6 +257,6 @@ function done(r){var sent=S,at=Date.now(),who=L.me;
   document.getElementById('see').onclick=function(){S=sent.held||fresh();records(sent.date.slice(0,7))};
   document.getElementById('again').onclick=function(){S=sent.held||fresh();form();window.scrollTo(0,0)};
   document.getElementById('fix').onclick=function(){if(Date.now()-at>r.changeMinutes*60000){S=sent.held||fresh();return records(sent.date.slice(0,7))}S=sent;S.replaces=r.id;S.from=S.ver='';S.id=uid();form();window.scrollTo(0,0)}}
-get('token')?load():(loginPage(),API&&call('openAgain',[''],function(){},function(){}))
+get('token')?load():loginPage()
 })();
 </script></body></html>
