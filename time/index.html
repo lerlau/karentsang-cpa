@@ -53,7 +53,8 @@ function set(k,v){mem[k]=v;try{v===null?localStorage.removeItem('ts-'+k):localSt
   E=get('lang')==='en';if(E){document.documentElement.lang='en';document.title='Daily hours';app.innerHTML='<p class="soft">Loading…</p>'}})();
 function hr(n){return E?n+(n===1?' hour':' hours'):n+' 小時'}
 function word(w){return!E?w:w==='其他'?'Other':EN[w]||w}
-function show1(p){return E&&p.name==='核數師'?'Karen (auditor)':p.show}
+// 核數師 is how the sheets and the dashboard know Karen, so the saved name stays and only what people see says Karen.
+function show1(p){return p.name==='核數師'?'Karen':p.show}
 // Messages from Google arrive in Chinese.
 var SAID=[[/太多次錯誤密碼/,'Too many wrong tries. Please wait 15 minutes and try again.'],[/錯咗太多次/,'Too many wrong tries. Please ask Leroy for a new passcode.'],[/名或者密碼/,'That name or passcode is not right. Please try again.'],[/而家嘅密碼/,'Your current passcode is not right. Please try again.'],[/6 個數字/,'The passcode must be 6 digits.'],[/太易估/,'That passcode is too easy to guess. Please choose another one.'],[/再登入/,'Please log in again.'],
   [/未設定好/,'The page is not set up yet. Please tell Leroy.'],
