@@ -34,7 +34,7 @@ button.link{border:0;background:none;color:var(--main);text-decoration:underline
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
 .bar>div{max-width:532px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}.bar b{font-size:20px;display:block;line-height:1.2}
 #add{width:100%;border-style:dashed;border-color:var(--main);color:var(--main);font-weight:600;min-height:54px;margin-bottom:14px;background:transparent}
-.me{margin:0 0 8px}.tabs{margin-bottom:14px}.month{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;margin-bottom:12px}.month h1{text-align:center;margin:0;font-size:21px}.month button{font-size:24px;padding:0}.total{display:flex;justify-content:space-between;background:var(--pale)}.day ul{padding-left:20px;margin:8px 0 0}.day li{margin:6px 0;overflow-wrap:anywhere}.ok{background:var(--pale);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.me{margin:0 0 4px;display:flex;justify-content:space-between;align-items:center}.tabs{margin-bottom:14px}.month{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;margin-bottom:12px}.month h1{text-align:center;margin:0;font-size:21px}.month button{font-size:24px;padding:0}.total{display:flex;justify-content:space-between;background:var(--pale)}.day ul{padding-left:20px;margin:8px 0 0}.day li{margin:6px 0;overflow-wrap:anywhere}.ok{background:var(--pale);border-radius:10px;padding:10px 12px;margin:0 0 12px}
 .done ul{padding-left:20px;margin:10px 0 18px}.done li{margin:6px 0;overflow-wrap:anywhere}
 .done button{margin-bottom:10px;width:100%}
 </style></head><body><main id="app"><p class="soft">載入中…</p></main>
@@ -49,8 +49,12 @@ var EN={'會計':'Accounting','審計':'Audit','公司秘書':'Company secretari
 // Some phones block storage inside this page. Then the name and passcode are asked for each time.
 function get(k){try{return localStorage.getItem('ts-'+k)}catch(e){return mem[k]||null}}
 function set(k,v){mem[k]=v;try{v===null?localStorage.removeItem('ts-'+k):localStorage.setItem('ts-'+k,v)}catch(e){}}
-(function(){var q=location.search;if(/[?&]en\b/.test(q))set('lang','en');else if(/[?&]zh\b/.test(q))set('lang',null);
-  E=get('lang')==='en';if(E){document.documentElement.lang='en';document.title='Daily hours';app.innerHTML='<p class="soft">Loading…</p>'}})();
+(function(){var q=location.search;if(/[?&]en\b/.test(q))set('lang','en');else if(/[?&]zh\b/.test(q))set('lang','zh');
+  tongue(get('lang')==='en');if(E)app.innerHTML='<p class="soft">Loading…</p>'})();
+function tongue(en){E=en;document.documentElement.lang=en?'en':'zh-HK';document.title=T('每日工時','Daily hours')}
+// The choice is remembered on the phone. Without one, Karen gets English and everyone else Chinese.
+function flip(again){var b=document.getElementById('tongue');b.onclick=function(){tongue(!E);set('lang',E?'en':'zh');try{history.replaceState(null,'',location.pathname)}catch(e){}again()}}
+function flipper(){return'<button type="button" class="link" id="tongue" lang="'+(E?'zh-HK':'en')+'">'+(E?'中文':'English')+'</button>'}
 function hr(n){return E?n+(n===1?' hour':' hours'):n+' 小時'}
 function word(w){return!E?w:w==='其他'?'Other':EN[w]||w}
 // 核數師 is how the sheets and the dashboard know Karen, so the saved name stays and only what people see says Karen.
@@ -111,21 +115,23 @@ function gate(title,fields,button,links,msg,go){
 function v(id){return document.getElementById(id).value}
 var SIX='inputmode="numeric" maxlength="6" pattern="[0-9]*"';
 function loginPage(msg){
+  tongue(get('lang')==='en');
   gate(T('每日工時','Daily hours'),field('who',B('你嘅名','Name'),'text','username','value="'+esc(get('who')||'')+'" placeholder="'+T('例如 Kenyon','For example Kenyon')+'"')+field('pw',B('你嘅 6 位數字密碼','Your 6-digit passcode'),'password','current-password',SIX),
-    T('登入','Log in'),'<p class="soft">'+T('唔記得密碼，請通知 Leroy。','Forgot your passcode? Please tell Leroy.')+'</p>',msg,
-    function(no){var n=v('who').trim();call('login',[n,v('pw')],function(r){set('who',n);enter(r)},no)})}
+    T('登入','Log in'),'<p class="soft">'+T('唔記得密碼，請通知 Leroy。','Forgot your passcode? Please tell Leroy.')+'</p>'+flipper(),msg,
+    function(no){var n=v('who').trim();call('login',[n,v('pw')],function(r){set('who',n);enter(r)},no)});
+  flip(function(){set('who',v('who').trim());loginPage()})}
 function changePage(){
   gate(T('更改密碼','Change passcode'),field('pw0',B('而家嘅密碼','Current passcode'),'password','current-password',SIX)+field('pw',B('新密碼，6 個數字','New passcode, 6 digits'),'password','new-password',SIX)+field('pw2',B('再打一次','Type it again'),'password','new-password',SIX),
     T('儲存','Save'),'<button type="button" class="link" id="back">'+T('返回','Back')+'</button>','',
     function(no){if(v('pw')!==v('pw2'))return no(T('兩次密碼唔一樣','The two passcodes are different'));call('newPassword',[get('token'),v('pw0'),v('pw')],function(r){set('token',r.token);records(null,T('密碼已經改咗 ✓','Passcode changed ✓'))},function(m){again(m)||no(m)})});
   document.getElementById('back').onclick=function(){records()}}
 function again(m){if(m.indexOf('AUTH:')!==0)return false;set('token',null);loginPage(m.slice(5));return true}
-function enter(r){L=r;if(r.token)set('token',r.token);S=fresh();
+function enter(r){L=r;if(L.me.name==='核數師'&&!get('lang'))tongue(true);if(r.token)set('token',r.token);S=fresh();
   try{var d=JSON.parse(get(mine('draft'))||'null');if(d&&d.v===3&&d.day===L.today)S=d.s}catch(e){}
   form()}
 function load(){call('openAgain',[get('token')],enter,function(m){again(m)||(app.innerHTML='<h1>'+T('每日工時','Daily hours')+'</h1><div class="card"><p>'+esc(m)+'</p><button class="main" id="go">'+T('再試','Try again')+'</button></div>',document.getElementById('go').onclick=function(){this.disabled=true;load()})})}
-function tabs(on){return'<p class="me"><b>'+esc(show1(L.me))+'</b></p><nav class="pick tabs"><button type="button" id="t1" aria-pressed="'+(on===1)+'">'+T('填工時','Enter hours')+'</button><button type="button" id="t2" aria-pressed="'+(on===2)+'">'+T('我嘅記錄','My records')+'</button></nav>'}
-function tabsOn(){document.getElementById('t1').onclick=function(){form();window.scrollTo(0,0)};document.getElementById('t2').onclick=function(){records()}}
+function tabs(on){return'<p class="me"><b>'+esc(show1(L.me))+'</b>'+flipper()+'</p><nav class="pick tabs"><button type="button" id="t1" aria-pressed="'+(on===1)+'">'+T('填工時','Enter hours')+'</button><button type="button" id="t2" aria-pressed="'+(on===2)+'">'+T('我嘅記錄','My records')+'</button></nav>'}
+function tabsOn(){flip(function(){looking?records(looking):form()});document.getElementById('t1').onclick=function(){form();window.scrollTo(0,0)};document.getElementById('t2').onclick=function(){records()}}
 
 /* What this person has filled in, month by month */
 function moveMonth(m,n){var x=new Date(m+'-01T00:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);return x.toISOString().slice(0,7)}
